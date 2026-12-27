@@ -2,9 +2,9 @@
 
 See what’s weighing you down. Pocket76 shows estimated weights for nine categories in two rows below the Pip-Boy item list, leaving the item preview clear.
 
-**Fallout 76 for Windows · Steam 1.7.28.16 · v0.3.7**
+**Fallout 76 for Windows · Steam 1.7.28.16 · Nexus Mods 1.0 · Source build 0.3.7**
 
-[简体中文](#简体中文) · [Build from source / 从源码构建](#build)
+[Download on Nexus Mods / 在 Nexus Mods 下载](https://www.nexusmods.com/fallout76/mods/4703) · [简体中文](#简体中文) · [Build from source / 从源码构建](#build)
 
 ## Reading the panel
 
@@ -26,7 +26,7 @@ Pocket76 replaces `NewPipboyMenu.swf` and `NewPipboy_InvPage.swf`. Other mods th
 
 打开哔哔小子，一眼看出什么最占负重。Pocket76 在物品列表下方用两行显示武器、食物、弹药等九类物品的估算重量，不遮挡物品模型。
 
-适用于 Windows Steam 版《辐射 76》1.7.28.16，当前版本为 v0.3.7。
+适用于 Windows Steam 版《辐射 76》1.7.28.16。[Nexus Mods 上的 1.0 版](https://www.nexusmods.com/fallout76/mods/4703)对应本仓库的 0.3.7 版。
 
 ### 查看负重
 
