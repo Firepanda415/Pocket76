@@ -1,4 +1,4 @@
-class P76BaseWeights {
+class P76Snapshot {
     var raw:String;
     var source:String;
     var start:Int;
@@ -9,7 +9,7 @@ class P76BaseWeights {
     var cursor:Int=0;
     var depth=0;
     var entry:Dynamic;
-    var token = ~/"(name|filterFlag|weight|count|handle)"\s*:\s*("(?:[^"\\]|\\.)*"|\[[0-9,\s]*\]|-?[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)|[{}\]]/g;
+    var token = ~/"(name|filterFlag|weight|count|handle|equipState)"\s*:\s*("(?:[^"\\]|\\.)*"|\[[0-9,\s]*\]|-?[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)|[{}\]]/g;
     public var items:Array<Dynamic>=[];
     public var complete=false;
     public function new(value:String){
@@ -75,7 +75,7 @@ class P76BaseWeights {
             }else if(v=="}"){
                 depth--;
                 if(depth==0){
-                    if(entry.weight!=null && entry.count!=null)items.push(entry);
+                    items.push(entry);
                     entry=null;
                 }
             }else if(v=="]"){
@@ -88,7 +88,7 @@ class P76BaseWeights {
                 var val=token.matched(2);
                 if(key=="name"){
                     entry.name=val.indexOf("\\")<0?val.substring(1,val.length-1):P76Json.parse(val);
-                }else if(key=="filterFlag"){
+                }else if(key=="filterFlag" || key=="equipState"){
                     Reflect.setField(entry,key,Std.int(Std.parseFloat(val)));
                 }else Reflect.setField(entry,key,Std.parseFloat(val));
             }

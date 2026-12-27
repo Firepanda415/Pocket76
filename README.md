@@ -2,15 +2,23 @@
 
 See what’s weighing you down. Pocket76 shows estimated weights for nine categories in two rows below the Pip-Boy item list, leaving the item preview clear.
 
-**Fallout 76 for Windows · Steam 1.7.28.16 · Nexus Mods 1.0 · Source build 0.3.7**
+**Fallout 76 for Windows · Steam 1.7.28.16 · Pocket76 1.1**
 
 [Download on Nexus Mods / 在 Nexus Mods 下载](https://www.nexusmods.com/fallout76/mods/4703) · [简体中文](#简体中文) · [Build from source / 从源码构建](#build)
+
+## What's new in 1.1
+
+Pocket76 now checks for power armor parts stored on a chassis and uses your equipped perks to improve weight estimates. If the totals disagree, it checks the inventory in batches without selecting items or changing the preview.
+
+To update from 1.0, close the game and replace `Pocket76.ba2`. Keep your existing INI entry.
 
 ## Reading the panel
 
 Open the inventory tab in your Pip-Boy to refresh the estimates. The panel follows the game language and lists weapons, armor, apparel, food and drink, aid, junk, other ammo, energy ammo, and miscellaneous items. Weights display as whole numbers.
 
 **Weight** shows your current carry weight as reported by the game. If the estimated total differs by 2 or more whole units, **Diff** shows the signed difference instead. For example, `Diff +3` means the estimate is 3 units higher. Pocket76 adds up the weights before dropping decimals, so the displayed categories may not add up to the total.
+
+Right after loading into a world, give the game a few seconds and reopen the inventory. Armor and backpack reductions are inferred from item weights, so some estimates can still be off. For persistent differences, the local diagnostic log keeps up to seven days or 256 KiB of records without item or character names.
 
 ## Installation
 
@@ -26,13 +34,21 @@ Pocket76 replaces `NewPipboyMenu.swf` and `NewPipboy_InvPage.swf`. Other mods th
 
 打开哔哔小子，一眼看出什么最占负重。Pocket76 在物品列表下方用两行显示武器、食物、弹药等九类物品的估算重量，不遮挡物品模型。
 
-适用于 Windows Steam 版《辐射 76》1.7.28.16。[Nexus Mods 上的 1.0 版](https://www.nexusmods.com/fallout76/mods/4703)对应本仓库的 0.3.7 版。
+适用于 Windows Steam 版《辐射 76》1.7.28.16。
+
+### 1.1 更新
+
+现在会核对装在骨架上的动力甲部件，并结合已装备的减重卡估算负重。合计有偏差时，自动分批核对物品，不切换选中物品或预览模型。
+
+从 1.0 更新时，退出游戏后替换 `Pocket76.ba2` 即可，原有 INI 设置保持不变。
 
 ### 查看负重
 
 进入哔哔小子的「物品」页时，面板会刷新一次，文字跟随游戏语言。九类物品分别是武器、护甲、穿着、食物和饮料、药品、垃圾、其他弹药、能量弹药和其他物品。
 
 「实重」显示游戏给出的当前负重。估算总重与实重的整数差达到 2 点时，最后一格会改为显示「偏差」。例如，`偏差 +3` 表示估算值比实重高 3 点。面板先加总再舍去小数，因此各类显示的整数相加可能与总重不同。
+
+刚进入世界时，建议等几秒再重开物品页。护甲和背包的减重效果由物品重量推算，部分情况下仍会有偏差。本地排错日志最多保留 7 天、上限为 256 KiB，不记录物品名和角色名。
 
 ### 安装
 

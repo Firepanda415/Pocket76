@@ -8,7 +8,7 @@ if($LASTEXITCODE -ne 0){throw 'Catalog failed'}
 if($LASTEXITCODE -ne 0){throw 'BA2 build failed'}
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $mod=(Resolve-Path -LiteralPath '.\dist\Pocket76.ba2').Path
-$zip=Join-Path $PSScriptRoot 'dist\Pocket76-0.3.7-FO76-1.7.28.16.zip'
+$zip=Join-Path $PSScriptRoot 'dist\Pocket76-1.1-FO76-1.7.28.16.zip'
 $tmp=$zip+'.'+[guid]::NewGuid().ToString('N')+'.tmp'
 try{
     $pkg=[IO.Compression.ZipFile]::Open($tmp,'Create')

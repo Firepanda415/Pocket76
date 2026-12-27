@@ -265,6 +265,8 @@ def main():
     subprocess.run([str(HAXE),*flags,'-cp','src','-cp','work','-cp','tests','--main','Tests','--interp'],check=True)
     subprocess.run([str(HAXE),*flags,'-cp','src','-cp','work','-swf','work/pocket.swf','-swf-version','11.1','-D','swf-use-doabc','-D','no-swf-compress','-D','no-flash-override','-dce','full','P76App'],check=True)
     abc,=[v for k,v in split_tags(Path('work/pocket.swf').read_bytes()) if k==82]
+    assert b'Game.GetInventory' in abc and b'Game.GetAS3Object' not in abc
+    assert b'Game.GetPerks' in abc
     for key in [b'SecureTrade::OnItemSelected', b'Input.BeginInput', b'P76Menu', b'P76Inventory']:
         assert key not in abc
     if not LEGENDARY:

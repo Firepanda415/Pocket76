@@ -27,12 +27,18 @@ class P76Logic {
         }
         return 8;
     }
+    public static inline function difference(total:Float,current:Float):Int {
+        return Math.floor(total+0.000001)-Math.floor(current);
+    }
+    public static inline function valid(entry:Dynamic):Bool {
+        return entry!=null && entry.count!=null && entry.count>0 && entry.count<1e10 &&
+            entry.weight!=null && entry.weight>=0 && entry.weight<1e7;
+    }
     public static function totals(items:Array<Dynamic>,energy:Array<String>):Array<Float> {
         var sum=[0.,0.,0.,0.,0.,0.,0.,0.,0.];
         for (entry in items){
-            if (entry==null || entry.count==null || entry.weight==null)continue;
+            if (!valid(entry))continue;
             var n:Float=entry.count, w:Float=entry.isWeightless==true?0.0:entry.weight;
-            if (!(n>0 && w>=0 && n<1e10 && w<1e7))continue;
             var f:Int=entry.filterFlag==null?0:entry.filterFlag;
             var name:String=entry.text!=null?entry.text:(entry.name==null?"":entry.name);
             var i=category(f,name,energy);

@@ -44,8 +44,8 @@ class P76App {
     var lastSize=-1;
     var lastMask=0;
     #end
-    var snapshot:P76BaseWeights;
     var cached:Array<Dynamic>;
+    var snapshot:P76Snapshot;
     var currentMass:Float;
     var rawTotal:Float;
     var noted=false;
@@ -59,7 +59,7 @@ class P76App {
     function removed(e:Event):Void{if(e.target==root)close();}
     function close():Void{
         if(stopped)return;
-        timer.cancel();stopped=true;
+        timer.cancel();stopped=true;cached=null;snapshot=null;
         #if pocket76_legendary
         if(mode=="scrap")try{finishScrap();}catch(e:Dynamic){log("scrap close "+Std.string(e));}
         if(mode=="recipes")try{rememberRecipes();save();}catch(e:Dynamic){log("recipe close "+Std.string(e));}
@@ -105,7 +105,7 @@ class P76App {
         for(k in ["$SCRAP","$INVENTORY","$Settings","$InventoryCategoryArmor"]){t.text=k;parts.push(t.text);}
         lang=P76Logic.detect(parts);
         words=P76Language.words(lang);
-        log("0.3.7 "+mode+" lang="+words.code);
+        log("1.1 "+mode+" lang="+words.code);
     }
     #if pocket76_legendary
     static function characterName(o:Dynamic):String{
@@ -170,7 +170,7 @@ class P76App {
         if(a==null || a.root!=menu || a.visible==value || a.stopped)return;
         try{
             a.visible=value;
-            a.timer.cancel();a.snapshot=null;a.cached=null;
+            a.timer.cancel();a.cached=null;a.snapshot=null;
             if(a.panel!=null)a.panel.visible=false;
             #if pocket76_legendary
             if(!value){a.book=null;a.key=null;}
@@ -178,6 +178,7 @@ class P76App {
             #end
             if(!value)return;
             a.attempt=0;
+            a.noted=false;
             a.started=now();
             a.timer.after(1,a.readWeights);
         }catch(e:Dynamic){a.log("visibility "+Std.string(e));}
@@ -205,20 +206,19 @@ class P76App {
             var footer:Dynamic=root.SharedData;
             if(footer==null || footer.CurrentWeight==null)footer=data("PipBoyINVFooterProvider");
             var current:Float=footer!=null && footer.CurrentWeight!=null?footer.CurrentWeight:-1.0;
-            // The menu provider applies the character's reductions. The raw Pip-Boy snapshot does not.
             var src:Dynamic=data("PlayerInventoryData");
             var rows:Array<Dynamic>=src==null?null:src.InventoryList;
             if(rows!=null && (rows.length>0 || current==0)){
                 var sums=P76Logic.totals(rows,words.energyNames);
                 var total=0.;for(w in sums)total+=w;
-                if(total>0 || current==0){
+                if(total>0 || current==0 || (current>0 && rows.length>0)){
                     log("menu rows="+rows.length+" total="+total+" game="+current+" ms="+(now()-started));
-                    var checking=current>=0 && total-current>=1 && api!=null;
+                    var checking=current>=0 && api!=null && P76Logic.difference(total,current)!=0;
                     paint(sums,total,current,checking);
                     if(checking){
                         rawTotal=total;currentMass=current;cached=rows;
                         timer.after(1,compare);
-                    }
+                    }else maintainLog();
                     return;
                 }
             }
@@ -227,17 +227,34 @@ class P76App {
             paint(null,0);
         }catch(e:Dynamic){log("weights failed "+Std.string(e));}
     }
+    function maintainLog(?fix:P76Mass):Void{
+        if(api==null)return;
+        try{P76Log.update(api.modStorage,Date.now().getTime(),fix,currentMass);}
+        catch(e:Dynamic){log("weight log "+Std.string(e));}
+    }
     function compare():Void{
         if(!visible || stopped || cached==null)return;
+        var items:Array<Dynamic>=null;
         try{
             if(snapshot==null){
                 var response:Dynamic=api.call("Game.GetInventory");
-                if(!Std.isOfType(response,String)){cached=null;drawReading(rawTotal,currentMass);return;}
-                snapshot=new P76BaseWeights(response);
+                if(!Std.isOfType(response,String))throw "inventory unavailable";
+                snapshot=new P76Snapshot(response);
             }
             if(!snapshot.batch()){timer.after(1,compare);return;}
-            var fix:Dynamic=P76Mass.reconcile(cached,snapshot.items,lang,currentMass);
-            log("mass base="+snapshot.items.length+" matches="+fix.matched+" total="+fix.total+" game="+currentMass+" ms="+(now()-started)+" "+fix.used);
+            if(snapshot.items.length==0 && currentMass>0)throw "empty snapshot";
+            items=snapshot.items;
+        }catch(e:Dynamic){
+            log("inventory unavailable: "+Std.string(e));
+        }
+        snapshot=null;
+        try{
+            var cards:Array<Int>=null;
+            try{cards=P76Perks.read(api.call("Game.GetPerks"));}catch(e:Dynamic){}
+            var fix=P76Mass.reconcile(cached,items,lang,currentMass,cards);
+            log("rates cards="+(cards==null?"unavailable":cards.join(","))+" "+fix.decisions.join(" "));
+            log("mass rows="+cached.length+"/"+(items==null?"n/a":Std.string(items.length))+" pairs="+fix.matched+" menu="+fix.menu.total+
+                " inventory="+(items==null?"n/a":Std.string(fix.inventory.total))+" total="+fix.total+" game="+currentMass+" ms="+(now()-started)+" "+fix.used);
             if(!noted && Math.floor(fix.total)!=Math.floor(currentMass)){
                 var grouped:Array<Float>=fix.sums;
                 var quest=0.,equipped=0.,zeroed=0.;
@@ -252,8 +269,9 @@ class P76App {
                 noted=true;
             }
             paint(fix.sums,fix.total,currentMass);
-        }catch(e:Dynamic){log("weight comparison "+Std.string(e));drawReading(rawTotal,currentMass);}
-        cached=null;snapshot=null;
+            maintainLog(fix);
+        }catch(e:Dynamic){log("weight comparison "+Std.string(e));drawReading(rawTotal,currentMass);maintainLog();}
+        cached=null;
     }
     #if pocket76_legendary
     public static function selection(menu:Dynamic,input:Dynamic,kind:Int):Void{
@@ -272,7 +290,7 @@ class P76App {
     #end
     function drawReading(total:Float,current:Float):Void{
         var actual=Math.floor(current);
-        var delta=Math.floor(total+0.000001)-actual;
+        var delta=P76Logic.difference(total,current);
         var warn=Math.abs(delta)>=2;
         var text=warn?words.diff+" "+(delta>0?"+":"")+delta:words.actual+" "+actual;
         P76Font.write(fields[9],text,14,warn?0xff9f61:0xffdc83,"center",null);

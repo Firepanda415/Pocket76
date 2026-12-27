@@ -1,0 +1,48 @@
+class P76Log {
+    public static inline var key="pocket76weights";
+    public static inline var limit=256*1024;
+    public static inline var week=604800000;
+
+    // One ASCII JSON object per line. Trimming history never decodes old inventory arrays.
+    public static function trim(raw:String,now:Float,record:String):String {
+        var keep:Array<String>=[];
+        var bytes=2;
+        if(record!=null && record.length+2<=limit){
+            keep.push(record);
+            bytes+=record.length;
+        }
+        if(raw!=null && raw.length>2 && raw.charAt(0)=="[" && raw.charAt(raw.length-1)=="]"){
+            var entries=raw.substring(1,raw.length-1).split(",\n");
+            for(i in 0...entries.length){
+                var line=entries[entries.length-1-i];
+                if(line.substr(0,6)!='{"at":')continue;
+                var stamp=Std.parseFloat(line.substring(6,line.indexOf(",")));
+                if(!(stamp>now-week && stamp<=now))continue;
+                bytes+=line.length+(keep.length>0?2:0);
+                if(bytes>limit)break;
+                keep.push(line);
+            }
+        }
+        keep.reverse();
+        return "["+keep.join(",\n")+"]";
+    }
+
+    public static function update(storage:Dynamic,now:Float,?fix:P76Mass,current:Float=-1):Void{
+        var raw:String=storage.load(key);
+        if(raw==null)raw="";
+        var entry:String=null;
+        if(fix!=null && Math.abs(P76Logic.difference(fix.total,current))>=2){
+            var menu=fix.menu,inv=fix.inventory;
+            var summary='{"at":'+now+',"game":'+current+',"menu":'+menu.total+',"inventory":'+(fix.hasSnapshot?Std.string(inv.total):"null")+
+                ',"result":'+fix.total+',"paired":'+fix.matched+',"source":"'+fix.used+'","menuGroups":['+
+                menu.sums.join(",")+'],"inventoryGroups":['+inv.sums.join(",")+'],"groups":['+fix.sums.join(",")+
+                '],"decisions":"'+fix.decisions.join(" ")+'","counts":['+menu.stacks.length+','+inv.stacks.length+']';
+            entry=summary+',"columns":"category,count,unit,peer,match,equipped","menuRows":'+menu.details()+
+                ',"inventoryRows":'+inv.details()+'}';
+            if(entry.length+2>limit)entry=summary+',"summaryOnly":true}';
+        }
+        if(entry==null && raw=="")return;
+        var next=trim(raw,now,entry);
+        if(next!=raw)storage.save(key,next);
+    }
+}

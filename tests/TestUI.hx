@@ -76,9 +76,13 @@ class TestUI {
         var reads=0,writes=0,actions=0;
         var saves:Dynamic={};
         var comparePayload:String=null;
+        var snapshots=0;
+        var perkReads=0;
+        var perks:String=null;
         var api:Dynamic={call:function(k:String,?arg:Dynamic):Dynamic{
             if(k=="Debug.Log"){logs.push(arg);return null;}
-            if(k=="Game.GetInventory" && comparePayload!=null)return comparePayload;
+            if(k=="Game.GetInventory" && arg==null){snapshots++;return comparePayload;}
+            if(k=="Game.GetPerks" && arg==null){perkReads++;return perks;}
             actions++;return null;
         },modStorage:{
             load:function(k:String):String{return Reflect.field(saves,k);},
@@ -112,7 +116,7 @@ class TestUI {
         check(p.children[0].applied.size==14 && p.children[0].text=="武器 5" && p.children[7].text=="能量 1" && p.children[9].text=="实重 7","effective mass, integer display");
         check(!p.mouseEnabled && !p.mouseChildren && screen.children.length==1,"no buttons or interception");
         P76App.showBag(menu,true);P76Delay.advance(2000);
-        check(reads==1 && P76Delay.waiting()==0,"only once per open");
+        check(reads==1 && P76Delay.waiting()==0 && perkReads==0,"only once per open");
         menu.ModalFadeRect_mc.visible=true;P76App.bagMode(menu);check(!p.visible,"hide during confirmation");menu.ModalFadeRect_mc.visible=false;
         P76App.showBag(menu,false);
     #if pocket76_legendary
@@ -155,25 +159,96 @@ class TestUI {
         rows=[{weight:259.02828486,count:1,filterFlag:4,text:"test"}];
         P76App.showBag(menu,true);P76Delay.advance(1);
         check(p.children[9].text=="实重 258" && p.children[0].text=="武器 259","native weight remains independent from estimated categories");
-        comparePayload='{"items":[]}';
+        comparePayload='{"items":[{"name":"test","count":1,"weight":259.02828486,"filterFlag":4}]}';
         P76Delay.advance(100);
         check(p.children[9].text=="实重 258" && logs.join(" ").indexOf("weight residual=")>=0,"one point is logged without a warning");
         for(delta in [-3,-2,-1,0,1,2,3]){
             P76App.showBag(menu,false);
+            var before=snapshots,previousWrites=writes;
             rows[0].weight=258.75+delta;
+            comparePayload=haxe.Json.stringify({items:rows});
             P76App.showBag(menu,true);P76Delay.advance(1);
             if(delta>=2)check(p.children[9].text=="实重 258","no warning before reduction check");
             P76Delay.advance(100);
             var want=delta<=-2?"偏差 "+delta:delta>=2?"偏差 +"+delta:"实重 258";
             check(p.children[9].text==want,"signed weight difference "+delta);
+            check(snapshots-before==(delta==0?0:1) && writes-previousWrites==(Math.abs(delta)>=2?1:0),"one passive check on mismatch, threshold for detailed log");
         }
         P76App.showBag(menu,false);
+        var priorReads=snapshots;
+        P76App.showBag(menu,true);P76Delay.advance(1);P76App.showBag(menu,false);P76Delay.advance(100);
+        check(priorReads==snapshots && P76Delay.waiting()==0,"cancel comparison on close");
+        P76App.showBag(menu,false);
         rows=[{text:"冷冻电池",weight:0.0165,count:5067,filterFlag:65536},{text:"聚变核心",weight:0.3,count:8,filterFlag:65536}];
+        comparePayload='{"items":[{"name":"冷冻电池","count":5067,"weight":0.03,"filterFlag":65536},{"name":"聚变核心","count":8,"weight":3,"filterFlag":65536}]}';
         menu.SharedData.CurrentWeight=17;
         P76App.showBag(menu,true);P76Delay.advance(1);
         check(p.children[9].text=="实重 17","provisional totals stay quiet");
         P76Delay.advance(100);
         check(p.children[9].text=="实重 17" && p.children[7].text=="能量 17","reconciled weights have no stale warning");
+        P76App.showBag(menu,false);
+        var all:Array<Dynamic>=[];
+        rows=[];
+        for(i in 0...374){
+            var label=i<2?"同名武器":'Item "{'+i+'}"';
+            var category=[4,8,16,32,64,16384,65536,65536,0][i%9];
+            if(i<358)rows.push({text:label,count:1,weight:i==0?134.33:(i==1?220.50278:0.),serverHandleID:100+i,filterFlag:category});
+            all.push({name:label,count:1,weight:i==0?49.83:(i==1?220.50278:0.),handle:100+i,filterFlag:category,
+                equipState:i==0?1:0,damage:[{type:2,value:50}],keywords:[123,456]});
+        }
+        all.reverse();
+        comparePayload=haxe.Json.stringify({items:all});
+        menu.SharedData.CurrentWeight=270;
+        var start=snapshots;
+        P76App.showBag(menu,true);P76Delay.advance(2);
+        check(snapshots==start+1 && P76Delay.waiting()==1,"large response is parsed in batches");
+        P76App.showBag(menu,false);P76Delay.advance(1000);
+        check(P76Delay.waiting()==0 && !p.visible,"close cancels a partially parsed response");
+        P76App.showBag(menu,true);P76Delay.advance(1000);
+        check(snapshots==start+2 && logs.join(" ").indexOf("rows=358/374 pairs=358")>=0,"one inventory call per open with all rows matched");
+        check(p.children[9].text=="实重 270" && p.children[0].text=="武器 49","use the independent measurement for the simulated +84 case");
+        P76App.showBag(menu,false);
+        rows=[{text:"Other",weight:265.34778,count:1,filterFlag:0},{text:"A",weight:0.25,count:25,filterFlag:64},
+              {text:"B",weight:0.01,count:3,filterFlag:64},{text:"C",weight:0.025,count:51,filterFlag:64},
+              {text:"D",weight:0.038,count:106,filterFlag:64}];
+        comparePayload='{"status":"pending","reason":"inventory"}';
+        P76App.showBag(menu,true);P76Delay.advance(1000);
+        var hist:Array<Dynamic>=haxe.Json.parse(Reflect.field(saves,P76Log.key));
+        check(hist[hist.length-1].inventory==null && p.children[9].text=="偏差 +6","missing response is not an empty inventory or a fabricated correction");
+        P76App.showBag(menu,false);
+        comparePayload=haxe.Json.stringify({items:[for(i in 0...rows.length)
+            {name:rows[i].text,count:rows[i].count,filterFlag:rows[i].filterFlag,weight:[265.34778,0.25,0.01,0.25,0.38][i]}]});
+        P76App.showBag(menu,true);P76Delay.advance(1000);
+        check(p.children[4].text=="药品 5" && p.children[9].text=="实重 270" &&
+              logs.join(" ").indexOf("4@10% -5.65")>=0,"independent aid weights bring simulated +6 into tolerance");
+        P76App.showBag(menu,false);
+        var prevCards=perkReads;
+        perks='{"perks":[{"perkId":3708642,"rank":1,"equipped":true,"description":"Energy"}]}';
+        rows=[{text:"冷冻电池",weight:0.03,count:1000,filterFlag:65536}];
+        menu.SharedData.CurrentWeight=16;
+        P76App.showBag(menu,true);P76Delay.advance(1000);
+        check(perkReads==prevCards+1 && p.children[7].text=="能量 16" && p.children[9].text=="实重 16","one current perk read, no armor required");
+        P76App.showBag(menu,false);
+        perks='{"perks":[{"perkId":2467808,"rank":2,"equipped":true,"description":"Food"}]}';
+        rows=[{text:"frame",serverHandleID:1,filterFlag:8,weight:1.07,count:1},{text:"meal",serverHandleID:2,filterFlag:32,weight:1.,count:1}];
+        var chassis:Array<Dynamic>=[{name:"frame",handle:1,filterFlag:8,weight:1.07,count:1},{name:"meal",handle:2,filterFlag:32,weight:10.,count:1}];
+        for(w in [1.16,1.334,1.334,1.392,1.16,2.45575])chassis.push({name:"part",handle:10+chassis.length,filterFlag:8,weight:w,count:1});
+        comparePayload=haxe.Json.stringify({items:chassis});
+        menu.SharedData.CurrentWeight=10;
+        P76App.showBag(menu,true);P76Delay.advance(1000);
+        check(p.children[1].text=="护甲 9" && p.children[3].text=="食饮 1" && p.children[9].text=="实重 10","chassis parts included once with discounted food: "+p.children[1].text+" "+p.children[3].text+" "+p.children[9].text);
+        P76App.showBag(menu,false);
+        rows[0].weight=9.90575;
+        rows[1].weight=10.;
+        P76App.showBag(menu,true);P76Delay.advance(1000);
+        check(p.children[1].text=="护甲 9" && p.children[3].text=="食饮 1" && p.children[9].text=="实重 10","do not add parts again to a loaded frame");
+        P76App.showBag(menu,false);
+        rows[0].weight=1.07;
+        rows[1].weight=0.97;
+        chassis[1].weight=9.7;
+        comparePayload=haxe.Json.stringify({items:chassis});
+        P76App.showBag(menu,true);P76Delay.advance(1000);
+        check(p.children[1].text=="护甲 9" && p.children[3].text=="食饮 0","undiscounted food must not mask missing armor when both totals round to 10");
         P76App.showBag(menu,false);rows=[];P76App.showBag(menu,true);P76Delay.advance(1000);
         check(actions==0 && P76Delay.waiting()==0 && p.children[0].text=="无法读取负重","never replace with raw item weights");
         Sys.println(checks+" menu checks passed");
