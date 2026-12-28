@@ -3,6 +3,16 @@ class P76Log {
     public static inline var limit=256*1024;
     public static inline var week=604800000;
 
+    public static function timestamp():Float {
+        #if flash
+        // Date.now is also installed by Haxe Boot. Use the native AS3 constructor.
+        var clock:Dynamic=untyped __new__(Date);
+        return clock.getTime();
+        #else
+        return Date.now().getTime();
+        #end
+    }
+
     // One ASCII JSON object per line. Trimming history never decodes old inventory arrays.
     public static function trim(raw:String,now:Float,record:String):String {
         var keep:Array<String>=[];
@@ -27,18 +37,23 @@ class P76Log {
         return "["+keep.join(",\n")+"]";
     }
 
-    public static function update(storage:Dynamic,now:Float,?fix:P76Mass,current:Float=-1):Void{
+    public static function update(storage:Dynamic,now:Float,menu:P76Mass,current:Float,?rawInventory:P76Mass,?check:P76Check):Void{
         var raw:String=storage.load(key);
         if(raw==null)raw="";
         var entry:String=null;
-        if(fix!=null && Math.abs(P76Logic.difference(fix.total,current))>=2){
-            var menu=fix.menu,inv=fix.inventory;
-            var summary='{"at":'+now+',"game":'+current+',"menu":'+menu.total+',"inventory":'+(fix.hasSnapshot?Std.string(inv.total):"null")+
-                ',"result":'+fix.total+',"paired":'+fix.matched+',"source":"'+fix.used+'","menuGroups":['+
-                menu.sums.join(",")+'],"inventoryGroups":['+inv.sums.join(",")+'],"groups":['+fix.sums.join(",")+
-                '],"decisions":"'+fix.decisions.join(" ")+'","counts":['+menu.stacks.length+','+inv.stacks.length+']';
-            entry=summary+',"columns":"category,count,unit,peer,match,equipped","menuRows":'+menu.details()+
-                ',"inventoryRows":'+inv.details()+'}';
+        if(menu!=null && Math.abs(P76Logic.difference(menu.total,current))>=2){
+            var summary='{"at":'+now+',"game":'+current+',"menu":'+menu.total+
+                ',"groups":['+menu.sums.join(",")+'],"count":'+menu.length+',"invalid":'+menu.invalid;
+            if(rawInventory!=null)
+                summary+=',"raw":'+rawInventory.total+',"rawCount":'+rawInventory.length+
+                    ',"rawGroups":['+rawInventory.sums.join(",")+']';
+            if(check!=null){
+                summary+=',"audit":"'+check.status+'"';
+                if(check.rates!=null)summary+=',"cardRates":['+check.rates.join(",")+']';
+                if(check.result!=null)summary+=',"verified":'+check.total+',"verifiedGroups":['+check.result.join(",")+']';
+            }
+            entry=summary+',"columns":"category,count,unit,weightless,equipped","menuRows":'+menu.details()+
+                (rawInventory==null?"":',"rawRows":'+rawInventory.details())+'}';
             if(entry.length+2>limit)entry=summary+',"summaryOnly":true}';
         }
         if(entry==null && raw=="")return;

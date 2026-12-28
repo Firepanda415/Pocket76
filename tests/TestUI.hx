@@ -1,11 +1,3 @@
-class Event {
-    public static inline var REMOVED_FROM_STAGE="removed";
-    public var target:Dynamic;
-    public var params:Dynamic;
-    public var type:String;
-    public function new(name:String,p:Dynamic){params=p;type=name;}
-}
-
 class TextFormat {
     public var font:String;
     public var size:Int;
@@ -69,188 +61,262 @@ class Sprite {
 }
 
 class TestUI {
-    var checks=0;
-    function check(ok:Bool,detail:String){if(!ok)throw detail;checks++;}
+    var count=0;
+    function check(ok:Bool,msg:String):Void{
+        if(!ok)throw msg;
+        count++;
+    }
     public function new(){
-        var logs=[];
-        var reads=0,writes=0,actions=0;
-        var saves:Dynamic={};
-        var comparePayload:String=null;
-        var snapshots=0;
-        var perkReads=0;
-        var perks:String=null;
-        var api:Dynamic={call:function(k:String,?arg:Dynamic):Dynamic{
-            if(k=="Debug.Log"){logs.push(arg);return null;}
-            if(k=="Game.GetInventory" && arg==null){snapshots++;return comparePayload;}
-            if(k=="Game.GetPerks" && arg==null){perkReads++;return perks;}
-            actions++;return null;
-        },modStorage:{
-            load:function(k:String):String{return Reflect.field(saves,k);},
-            save:function(k:String,v:String):Bool{Reflect.setField(saves,k,v);writes++;return true;}
-        }};
-        var rows:Array<Dynamic>=[{text:"武器",weight:5.9,count:1,filterFlag:4},{text:"冷冻电池 (500)",weight:0.003,count:500,filterFlag:65536},{text:"任务",weight:1.1,count:1,isWeightless:true,filterFlag:8}];
-        var name="A";
-        var tick:Dynamic=null;
-        var work=true;
-        var message={data:{messages:new Array<Dynamic>()},addEventListener:function(k:String,f:Dynamic){tick=f;},removeEventListener:function(k:String,f:Dynamic){tick=null;}};
-        var ui:Dynamic={GetDataFromClient:function(k:String,watch:Bool):Dynamic{
-            if(k=="CharacterInfoData")return {data:{name:name}};
-            if(k=="HUDMessageProvider")return message;
-            if(k=="PlayerInventoryData"){reads++;return {data:{InventoryList:watch?rows:null}};}
-            if(k=="ContainerOptionsData")return {data:{isWorkbench:work}};
-            return {data:{}};
-        },dispatchEvent:function(e:Dynamic){actions++;}};
-        var screen=new Sprite();
-        var bookRows:Array<Dynamic>=[{text:"普通物品"},{text:"¬不屈不挠",filterFlag:1,hasRequired:false},{text:"¬¬速射",filterFlag:2,hasRequired:true},{text:"¬¬¬快手",filterFlag:0},{text:"¬¬¬V.A.T.S.优化",filterFlag:1}];
-        var filterCalls=0;
-        var recipeFilter:Dynamic={itemFilter:1};
-        recipeFilter.EntryMatchesFilter=function(r:Dynamic):Bool{filterCalls++;return (r.filterFlag&recipeFilter.itemFilter)!=0;};
-        var menu:Dynamic={isOpen:true,isCrafting:true,ModSlotBase_mc:{ModSlotList_mc:{filterer:recipeFilter}},ModListObject:{entryList:bookRows,addEventListener:function(k:String,f:Dynamic){},removeEventListener:function(k:String,f:Dynamic){}},
-            stage:{__SFCodeObj:api},List_mc:{visible:true},ModalFadeRect_mc:{visible:false},SharedData:{CurrentWeight:7.4},
-            addChild:function(c:Dynamic){screen.addChild(c);},
-            addEventListener:function(k:String,f:Dynamic){if(k=="enter")throw "idle refresh";},
-            removeEventListener:function(k:String,f:Dynamic){}};
-        P76App.attach(menu,ui);P76App.showBag(menu,true);P76Delay.advance(110);
-        var p=screen.getChildByName("Pocket76Weights");
-        check(p!=null && p.visible && p.x+440<=550 && p.y+44<629 && p.y>=570,"below list and left of model "+logs.join(" "));
-        check(p.children[0].applied.size==14 && p.children[0].text=="武器 5" && p.children[7].text=="能量 1" && p.children[9].text=="实重 7","effective mass, integer display");
-        check(!p.mouseEnabled && !p.mouseChildren && screen.children.length==1,"no buttons or interception");
-        P76App.showBag(menu,true);P76Delay.advance(2000);
-        check(reads==1 && P76Delay.waiting()==0 && perkReads==0,"only once per open");
-        menu.ModalFadeRect_mc.visible=true;P76App.bagMode(menu);check(!p.visible,"hide during confirmation");menu.ModalFadeRect_mc.visible=false;
-        P76App.showBag(menu,false);
-    #if pocket76_legendary
-        P76App.recipes(menu,ui);P76Delay.advance(200);
-        check(writes==1 && filterCalls==4,"automatic recipe capture "+logs.join(" "));
-        check(logs.join(" ").indexOf("verified=true known=2")>=0,"storage readback");
-        recipeFilter.itemFilter=0;
-        P76App.recipes(menu,ui);P76Delay.advance(200);
-        check(writes==1 && logs.join(" ").indexOf("visible=0 matched=0")>=0,"zero-mask crafting view keeps prior records");
-        recipeFilter.itemFilter=1;
-        var doc:Dynamic=haxe.Json.parse(Reflect.field(saves,Reflect.fields(saves)[0]));
-        check(doc.boxes.length==2 && doc.boxes.indexOf(7883734)>=0 && doc.boxes.indexOf(7892872)>=0,"raw labels with native filter");
-        check(P76BoxNames.exact(1,"¬不屈不挠")==7883734 && P76BoxNames.exact(1,"¬¬¬V.A.T.S.优化")==7892872,"direct game names before normalization");
-        P76App.showBag(menu,true);P76Delay.advance(200);
-        var lines:Array<Dynamic>=[{text:"Description",value:"生命值过低时所有S.P.E.C.I.A.L.数值+3（除了耐力）。当前效果为+3 ¬",entryType:6}];
-        check(P76App.decorate(lines)!=lines,"known on natural selection");
-        var unknown:Array<Dynamic>=[{text:"Description",value:"射速 +25% ¬¬"}];
-        check(P76App.decorate(unknown)==unknown,"hidden recipe stays unmarked");
-        P76App.showBag(menu,false);
-        P76App.scrap(menu,ui);
-        message.data.messages.push({messageText:"已解锁的物品制作：¬¬速射"});
-        tick(null);
-        message.data.messages=[];
-        check(writes==1 && reads==2 && actions==0,"no preview or scan on scrap entry");
-        menu.isOpen=false;P76App.scrap(menu,ui);
-        check(writes==2 && tick==null && actions==0,"merge unlock at exit");
-        P76App.showBag(menu,true);P76Delay.advance(200);
-        var rapid:Array<Dynamic>=[{text:"Description",value:"射速 +25% ¬¬"}];
-        check(P76App.decorate(rapid)!=rapid,"unlocked in same session");
-        P76App.showBag(menu,false);name="B";
-        P76App.showBag(menu,true);P76Delay.advance(200);
-        check(P76App.decorate(lines)==lines && P76App.decorate(rapid)==rapid,"separate characters");
-        P76App.showBag(menu,false);
-        #else
-        check(writes==0 && reads==1 && actions==0 && tick==null,"no recipe or scrap activity");
-        check(logs.join(" ").indexOf("known=")<0 && Reflect.fields(saves).length==0,"no recipe storage");
-        check(!p.visible && P76Delay.waiting()==0,"stop on inventory close");
+        var subscriber:Dynamic=null,pageFn:Dynamic=null,changeFn:Dynamic=null;
+        var itemFn:Dynamic=null,weightFn:Dynamic=null;
+        var perkReads=0,perks:Array<Dynamic>=[];
+        var subscriptions=0,removed=0,reads=0,rawReads=0,actions=0;
+        var probeReads=#if p76_diagnostics 1 #else 0 #end;
+        var current=7.4;
+        var rows:Array<Dynamic>=[{text:"武器",weight:5.9,count:1,filterFlag:4},
+            {text:"冷冻电池 (500)",weight:0.003,count:500,filterFlag:65536},
+            {text:"任务",weight:1.1,count:1,isWeightless:true,filterFlag:8}];
+        var raw:Array<Dynamic>=[];
+        var notes:Array<String>=[];
+        var api:Dynamic={
+            call:function(key:String,message:String){
+                if(key=="Debug.Log")notes.push(message);else actions++;
+            },
+            modStorage:{load:function(k:String):String{return "";},save:function(k:String,v:String):Bool{return true;}},
+            subscribe:function(key:String,f:Dynamic):Int{
+                if(key=="Game.GetHUDInventory"){if(itemFn!=null)throw "duplicate items";itemFn=f;return 38;}
+                if(key=="Game.GetCharacter"){if(weightFn!=null)throw "duplicate character";weightFn=f;return 39;}
+                check(key=="Game.GetHUDState","no unsupported subscriptions");
+                subscriptions++;subscriber=f;return 37;
+            },
+            unsubscribe:function(id:Int){if(id==37)removed++;if(id==38)itemFn=null;if(id==39)weightFn=null;},
+            callAsObject:function(key:String):Dynamic{
+                switch(key){
+                    case "Game.GetCharacter":return {character:{currWeight:current}};
+                    case "Game.GetHUDInventory":reads++;return {inventory:{InventoryList:rows}};
+                    case "Game.GetInventory":rawReads++;return {items:raw};
+                    case "Game.GetPerks":perkReads++;return {perks:perks};
+                    default: actions++;return null;
+                }
+            }
+        };
+        var pages:Dynamic={data:{PageIndex:1},addEventListener:function(k:String,f:Dynamic){pageFn=f;},
+            removeEventListener:function(k:String,f:Dynamic){if(pageFn==f)pageFn=null;}};
+        var changes:Dynamic={addEventListener:function(k:String,f:Dynamic){changeFn=f;},
+            removeEventListener:function(k:String,f:Dynamic){if(changeFn==f)changeFn=null;}};
+        var panel=new P76Panel(P76Language.words(1));
+        var app=new P76App(api,panel,1,function(k:String):Dynamic{return k=="PageTabData"?pages:changes;});
+        function state(menu:String,mode:String="All"){
+            subscriber({menus:{menuStackA:menu==""?[]:[{menuName:menu}]},mode:{hudMode:mode}},"Game.GetHUDState");
+        }
+        function page(n:Int){
+            pages.data.PageIndex=n;
+            pageFn({data:pages.data});
+        }
+        function settle(){P76Delay.advance(1000);}
+        function reopen(){state("");state("PipboyMenu");settle();}
+        app.start();app.start();state("HUDMenu");settle();
+        check(subscriptions==1 && reads==0 && !panel.visible,"idle and duplicate add");
+        state("PipboyMenu");settle();
+        check(!panel.visible && reads==0,"STAT page");
+        page(2);settle();
+        check(panel.visible && panel.x==420 && panel.y>535 && panel.y+44<650,"anchored under list");
+        check(panel.children.length==10 && !panel.mouseChildren && !panel.mouseEnabled,"no interception");
+        check(panel.children[0].text=="武器 5" && panel.children[7].text=="能量 1" &&
+              panel.children[9].text=="实重 7" && panel.children[7].applied.size==14,"integer rows");
+        for(i in 0...100){state("PipboyMenu");page(2);}
+        settle();
+        check(reads==1 && rawReads==probeReads && P76Delay.waiting()==0,"no rescan on unrelated HUD or tab changes");
+        check(weightFn!=null && itemFn!=null,"listen on ITEM");
+        itemFn({},"",null);
+        weightFn({character:{currWeight:current,maxWeight:350}},"");
+        for(i in 0...50)itemFn({},"",[{filterFlag:4}]);
+        settle();check(reads==1 && perkReads==0,"initial data and unrelated updates do not rescan");
+        page(3);check(!panel.visible && weightFn==null && itemFn==null,"DATA hidden");
+        page(2);state("MapMenu");settle();
+        check(!panel.visible && reads==1,"cancel before data read");
+        state("PipboyMenu");settle();
+        changeFn({data:{changes:[{type:1,primaryValue:4}]}});
+        check(!panel.visible,"radio hidden");
+        changeFn({data:{changes:[{type:1,primaryValue:2}]}});
+        settle();check(panel.visible && reads==3,"change event without tab notification");
+        rows=[{text:"冷冻电池",weight:0.0165,count:1000,filterFlag:65536}];
+        raw=[{name:"冷冻电池",weight:0.03,count:1000,filterFlag:65536}];
+        current=16;reopen();
+        check(rawReads==probeReads && panel.children[7].text=="能量 16" && panel.children[9].text=="实重 16","use adjusted mass once");
+        check(rows[0].weight==0.0165 && raw[0].weight==0.03,"shared input unchanged");
+        rows=[{text:"frame",filterFlag:8,weight:9.90575,count:1},{text:"meal",filterFlag:32,weight:1.,count:1}];
+        raw=[{name:"frame",filterFlag:8,weight:1.07,count:1},{name:"meal",filterFlag:32,weight:10.,count:1}];
+        for(w in [1.16,1.334,1.334,1.392,1.16,2.45575])raw.push({name:"part",filterFlag:8,weight:w,count:1});
+        current=10;reopen();
+        check(panel.children[1].text=="护甲 9" && panel.children[3].text=="食饮 1" && rawReads==probeReads,"do not add the chassis twice");
+        current=13;reopen();
+        check(panel.children[1].text=="护甲 9" && panel.children[9].text=="偏差 -3" && rawReads==probeReads+1,"unexplained gap stays visible");
+        check(panel.children[10].visible && panel.children[10].text.indexOf("储藏箱或分解箱")>=0 &&
+              panel.children[10].text.indexOf("数据")<0,"persistent differences suggest depositing junk");
+        check(P76Language.words(0).refresh.indexOf("Stash Box or Scrapbox")>=0,"English deposit hint");
+        var cold=perkReads;
+        check(cold==1,"missing stack IDs do not block reading cards");
+        var staleReads=reads;
+        P76Delay.advance(3000);
+        check(P76Delay.waiting()==0 && reads==staleReads+1 && perkReads==cold && rawReads==probeReads+1,
+            "two bounded lightweight rechecks, no repeat card or base reads");
+        var start=reads;
+        state("");state("PipboyMenu");P76Delay.advance(10);
+        current=10;settle();
+        check(reads==start+2 && rawReads==probeReads+1 && perkReads==cold && panel.children[9].text=="实重 10","fresh pair after staggered publication");
+        check(!panel.children[10].visible,"no stale refresh hint");
+        current=13;state("");state("PipboyMenu");P76Delay.advance(10);page(3);settle();
+        check(!panel.visible && rawReads==probeReads+1 && P76Delay.waiting()==0,"cancel deferred verification on tab change");
+        current=10;page(2);settle();
+        rows=[{text:"test",weight:134.33,count:1,filterFlag:4},{text:"other",weight:220.5,count:1,filterFlag:0}];
+        raw=[{name:"test",weight:49.83,count:1,filterFlag:4},{name:"other",weight:220.5,count:1,filterFlag:0}];
+        current=270;reopen();
+        check(panel.children[0].text=="武器 134" && panel.children[9].text=="偏差 +84","raw match cannot silently replace observed weights");
+        for(d in [-2,-1,0,1,2]){
+            panel.show([for(i in 0...9)0.],10+d,10.);
+            check(panel.children[9].text==(d==2?"偏差 +2":d== -2?"偏差 -2":"实重 10"),"tolerance "+d);
+        }
+        rows=[];current=365;var before=reads;reopen();
+        check(panel.visible && panel.children[10].visible && !panel.children[0].visible && reads==before+3 &&
+              P76Delay.waiting()==0,"bounded pending reads, retry hint only");
+        current=0;reopen();
+        check(panel.visible && panel.children[9].text=="实重 0","empty inventory");
+        state("OtherMenu");state("","PipBoyHUDMode");settle();
+        check(panel.visible,"Pip-Boy HUD mode without stack");
+        state("MapMenu","PipBoyHUDMode");settle();
+        check(!panel.visible,"map covers Pip-Boy");
+        var prior=reads;
+        state("CursorMenu","Pipboy");settle();
+        check(panel.visible && reads==prior+1,"PC Pipboy mode with cursor on top");
+        function withCursor(under:String){
+            subscriber({menus:{menuStackA:[{menuName:"HUDMenu"},{menuName:under},{menuName:"CursorMenu"}]},
+                mode:{hudMode:"Pipboy"}},"Game.GetHUDState");settle();
+        }
+        withCursor("PipboyMenu");
+        check(panel.visible && reads==prior+1,"cursor hovering over Pip-Boy does not rescan");
+        withCursor("MapMenu");check(!panel.visible,"map behind cursor still hides panel");
+        withCursor("PipboyMenu");check(panel.visible,"reopen after map");
+        prior=reads;
+        for(flag in [8,16,8,16])itemFn({},"",[{filterFlag:flag}]);
+        weightFn({character:{currWeight:0,maxWeight:250}},"");
+        weightFn({character:{currWeight:0,maxWeight:310}},"");
+        P76Delay.advance(100);check(reads==prior,"coalesce loadout events");
+        settle();check(reads==prior+1,"armor and backpack refresh once");
+        itemFn({},"",[{filterFlag:16}]);P76Delay.advance(400);
+        check(reads==prior+1,"wait for the character after equipment changes");
+        settle();
+        check(reads==prior+2,"apparel refresh without weight change");
+        itemFn({},"",[{filterFlag:8}]);P76Delay.advance(350);
+        current=2;rows=[{filterFlag:8,count:1,weight:2.}];
+        weightFn({character:{currWeight:current,maxWeight:420}},"");P76Delay.advance(170);
+        check(reads==prior+3 && P76Delay.waiting()==0,"weight update supersedes equipment fallback");
+        cold=perkReads;
+        rows=[{text:"Grenade",filterFlag:4,weight:1.,count:16}];
+        raw=[{name:"Grenade",filterFlag:4,weight:1.,count:16,keywords:[P76Cards.ORDNANCE]}];
+        perks=[{perkId:0x391f0d,rank:2,equipped:true}];
+        current=1.6;weightFn({character:{currWeight:current,maxWeight:310}},"");settle();
+        check(perkReads==cold+1 && panel.children[0].text=="武器 1" && panel.children[9].text=="实重 1" &&
+              !panel.children[10].visible,"character event repairs stale grenade weight");
+        prior=reads;
+        for(i in 0...30)weightFn({character:{currWeight:current,maxWeight:310,caps:i}},"");
+        settle();check(reads==prior,"currency notifications ignored");
+        for(k in ["SpecialBuildsMenu","PerksMenu"]){
+            itemFn({},"",[{filterFlag:8}]);
+            withCursor(k);
+            check(!panel.visible && reads==prior && itemFn==null && weightFn==null,"no read behind "+k);
+            current=16;perks[0].equipped=false;rows[0].weight=0.1;
+            withCursor("PipboyMenu");
+            check(panel.children[0].text=="武器 16" && reads==prior+2,"card removal on return from "+k);
+            prior=reads;
+        }
+        rows[0].weight=1;
+        page(3);settle();check(!panel.visible,"cursor does not force the panel on DATA");
+        page(2);settle();check(panel.visible && reads==prior+1 && perkReads==cold+3,"force a fresh read on return to ITEM");
+        prior=reads;
+        rows=[{count:1,weight:16.,filterFlag:64}];
+        for(i in 0...15)itemFn({inventory:{InventoryList:rows}},"",rows);
+        settle();
+        check(reads==prior+1 && panel.children[4].text=="药品 16" && perkReads==cold+3,
+            "late inventory notifications at unchanged total coalesce");
+        subscriber({menus:{menuStackA:[{menuName:"PipboyMenu"}]},mode:{hudMode:"Pipboy",inPowerArmor:true}},"");
+        settle();check(reads==prior+2,"enter PA with the same HUD mode");
+        subscriber({menus:{menuStackA:[{menuName:"PipboyMenu"}]},mode:{hudMode:"Pipboy",inPowerArmor:false}},"");
+        settle();check(reads==prior+3,"leave PA with the same HUD mode");
+        rows=[{filterFlag:4,count:1,weight:50.}];raw=[];perks=[];current=10;
+        state("");state("PipboyMenu");P76Delay.advance(250);
+        check(panel.children[10].visible,"old weights initially inconsistent");
+        var oldRaw=rawReads,oldCards=perkReads;
+        rows[0].weight=10.;
+        P76Delay.advance(500);
+        check(panel.children[0].text=="武器 10" && !panel.children[10].visible &&
+              rawReads==oldRaw && perkReads==oldCards && P76Delay.waiting()==0,"late HUD settles without another heavy check");
+        state("CursorMenu","All");settle();check(!panel.visible,"cursor alone is not a Pip-Boy");
+        state("PipboyMenu");app.stop();app.stop();settle();
+        check(removed==1 && pageFn==null && changeFn==null && weightFn==null && itemFn==null &&
+              P76Delay.waiting()==0 && !panel.visible,"unload handlers");
+        check(actions==0,"no game actions");
+        var noTab=new P76App(api,panel,1,function(k:String):Dynamic{return null;});
+        noTab.start();state("PipboyMenu");settle();
+        check(!panel.visible,"unknown page must not obscure another mod");
+        noTab.stop();
+        var failed=new P76App({subscribe:function(k:String,f:Dynamic):Int{return 0;},call:api.call},panel,1,null);
+        failed.start();
+        check(!panel.visible && P76Delay.waiting()==0,"no polling after subscription failure");
+        for(i in 0...13){
+            var local=new P76Panel(P76Language.words(i));
+            local.show([for(k in 0...9)9.9],89.1,89.);
+            check(local.children[8].text.indexOf(" 9")>=0 && local.children[9].text.indexOf(" 89")>=0,"language "+i);
+        }
+        var firstPage:Dynamic={data:{changes:[{type:1,primaryValue:2}]},
+            addEventListener:function(k:String,f:Dynamic){changeFn=f;},
+            removeEventListener:function(k:String,f:Dynamic){changeFn=null;}};
+        var changeOnly=new P76App(api,panel,1,function(k:String):Dynamic{return k=="PipBoyChangesProvider"?firstPage:null;});
+        changeOnly.start();
+        withCursor("NewPipBoyMenu");
+        check(panel.visible,"already on inventory with changes provider only");
+        changeFn({data:{changes:[{type:1,primaryValue:3}]}});settle();
+        check(!panel.visible,"changes-only hide");
+        changeOnly.stop();
+
+        #if p76_diagnostics
+        check(notes.join(" ").indexOf("audit self-test expected=2 measured=2 status=verified")>=0,"native audit self-test");
+        check(notes.join(" ").indexOf("independent sum=")>=0 && notes.join(" ").indexOf("computed=")>=0,"two separate calculations");
+        var faults="";
+        var priorCall=api.callAsObject;
+        api.callAsObject=function(k:String):Dynamic{
+            if(k==faults)throw {errorID:1006,message:"private-id"};
+            return priorCall(k);
+        };
+        var brokenView=new FailOncePanel(P76Language.words(1));
+        var diagnostic=new P76App(api,brokenView,1,function(k:String):Dynamic{return k=="PageTabData"?pages:changes;});
+        notes=[];rows=[{text:"private-label",filterFlag:4,weight:4.,count:5}];
+        current=20;
+        diagnostic.start();reopen();
+        var record=notes.join(" ");
+        check(!brokenView.visible && record.indexOf("computed=20 game=20")>=0 &&
+            record.indexOf("draw setup FAILED")>record.indexOf("computed=20 game=20"),"weight proof survives render failure");
+        check(record.indexOf("storage check complete")>record.indexOf("draw setup FAILED"),"storage checked after draw failure");
+        check(record.indexOf("private-label")<0 && record.indexOf("private-id")<0,"no name in diagnostics");
+        faults="Game.GetCharacter";notes=[];reopen();
+        check(notes.join(" ").indexOf("Game.GetCharacter FAILED error #1006")>=0 && notes.join(" ").indexOf("independent sum=20")>=0,"character failure doesn't block inventory");
+        faults="Game.GetHUDInventory";notes=[];reopen();
+        check(notes.join(" ").indexOf("input game=20 rows=missing")>=0 && brokenView.visible &&
+              !brokenView.children[0].visible && brokenView.children[10].visible,"missing rows show only a retry hint");
+        faults="";notes=[];reopen();
+        check(brokenView.visible && notes.join(" ").indexOf("populated=10/10")>=0,"same session recovers");
+        diagnostic.stop();
         #end
-        menu.SharedData.CurrentWeight=258;
-        rows=[{weight:259.02828486,count:1,filterFlag:4,text:"test"}];
-        P76App.showBag(menu,true);P76Delay.advance(1);
-        check(p.children[9].text=="实重 258" && p.children[0].text=="武器 259","native weight remains independent from estimated categories");
-        comparePayload='{"items":[{"name":"test","count":1,"weight":259.02828486,"filterFlag":4}]}';
-        P76Delay.advance(100);
-        check(p.children[9].text=="实重 258" && logs.join(" ").indexOf("weight residual=")>=0,"one point is logged without a warning");
-        for(delta in [-3,-2,-1,0,1,2,3]){
-            P76App.showBag(menu,false);
-            var before=snapshots,previousWrites=writes;
-            rows[0].weight=258.75+delta;
-            comparePayload=haxe.Json.stringify({items:rows});
-            P76App.showBag(menu,true);P76Delay.advance(1);
-            if(delta>=2)check(p.children[9].text=="实重 258","no warning before reduction check");
-            P76Delay.advance(100);
-            var want=delta<=-2?"偏差 "+delta:delta>=2?"偏差 +"+delta:"实重 258";
-            check(p.children[9].text==want,"signed weight difference "+delta);
-            check(snapshots-before==(delta==0?0:1) && writes-previousWrites==(Math.abs(delta)>=2?1:0),"one passive check on mismatch, threshold for detailed log");
-        }
-        P76App.showBag(menu,false);
-        var priorReads=snapshots;
-        P76App.showBag(menu,true);P76Delay.advance(1);P76App.showBag(menu,false);P76Delay.advance(100);
-        check(priorReads==snapshots && P76Delay.waiting()==0,"cancel comparison on close");
-        P76App.showBag(menu,false);
-        rows=[{text:"冷冻电池",weight:0.0165,count:5067,filterFlag:65536},{text:"聚变核心",weight:0.3,count:8,filterFlag:65536}];
-        comparePayload='{"items":[{"name":"冷冻电池","count":5067,"weight":0.03,"filterFlag":65536},{"name":"聚变核心","count":8,"weight":3,"filterFlag":65536}]}';
-        menu.SharedData.CurrentWeight=17;
-        P76App.showBag(menu,true);P76Delay.advance(1);
-        check(p.children[9].text=="实重 17","provisional totals stay quiet");
-        P76Delay.advance(100);
-        check(p.children[9].text=="实重 17" && p.children[7].text=="能量 17","reconciled weights have no stale warning");
-        P76App.showBag(menu,false);
-        var all:Array<Dynamic>=[];
-        rows=[];
-        for(i in 0...374){
-            var label=i<2?"同名武器":'Item "{'+i+'}"';
-            var category=[4,8,16,32,64,16384,65536,65536,0][i%9];
-            if(i<358)rows.push({text:label,count:1,weight:i==0?134.33:(i==1?220.50278:0.),serverHandleID:100+i,filterFlag:category});
-            all.push({name:label,count:1,weight:i==0?49.83:(i==1?220.50278:0.),handle:100+i,filterFlag:category,
-                equipState:i==0?1:0,damage:[{type:2,value:50}],keywords:[123,456]});
-        }
-        all.reverse();
-        comparePayload=haxe.Json.stringify({items:all});
-        menu.SharedData.CurrentWeight=270;
-        var start=snapshots;
-        P76App.showBag(menu,true);P76Delay.advance(2);
-        check(snapshots==start+1 && P76Delay.waiting()==1,"large response is parsed in batches");
-        P76App.showBag(menu,false);P76Delay.advance(1000);
-        check(P76Delay.waiting()==0 && !p.visible,"close cancels a partially parsed response");
-        P76App.showBag(menu,true);P76Delay.advance(1000);
-        check(snapshots==start+2 && logs.join(" ").indexOf("rows=358/374 pairs=358")>=0,"one inventory call per open with all rows matched");
-        check(p.children[9].text=="实重 270" && p.children[0].text=="武器 49","use the independent measurement for the simulated +84 case");
-        P76App.showBag(menu,false);
-        rows=[{text:"Other",weight:265.34778,count:1,filterFlag:0},{text:"A",weight:0.25,count:25,filterFlag:64},
-              {text:"B",weight:0.01,count:3,filterFlag:64},{text:"C",weight:0.025,count:51,filterFlag:64},
-              {text:"D",weight:0.038,count:106,filterFlag:64}];
-        comparePayload='{"status":"pending","reason":"inventory"}';
-        P76App.showBag(menu,true);P76Delay.advance(1000);
-        var hist:Array<Dynamic>=haxe.Json.parse(Reflect.field(saves,P76Log.key));
-        check(hist[hist.length-1].inventory==null && p.children[9].text=="偏差 +6","missing response is not an empty inventory or a fabricated correction");
-        P76App.showBag(menu,false);
-        comparePayload=haxe.Json.stringify({items:[for(i in 0...rows.length)
-            {name:rows[i].text,count:rows[i].count,filterFlag:rows[i].filterFlag,weight:[265.34778,0.25,0.01,0.25,0.38][i]}]});
-        P76App.showBag(menu,true);P76Delay.advance(1000);
-        check(p.children[4].text=="药品 5" && p.children[9].text=="实重 270" &&
-              logs.join(" ").indexOf("4@10% -5.65")>=0,"independent aid weights bring simulated +6 into tolerance");
-        P76App.showBag(menu,false);
-        var prevCards=perkReads;
-        perks='{"perks":[{"perkId":3708642,"rank":1,"equipped":true,"description":"Energy"}]}';
-        rows=[{text:"冷冻电池",weight:0.03,count:1000,filterFlag:65536}];
-        menu.SharedData.CurrentWeight=16;
-        P76App.showBag(menu,true);P76Delay.advance(1000);
-        check(perkReads==prevCards+1 && p.children[7].text=="能量 16" && p.children[9].text=="实重 16","one current perk read, no armor required");
-        P76App.showBag(menu,false);
-        perks='{"perks":[{"perkId":2467808,"rank":2,"equipped":true,"description":"Food"}]}';
-        rows=[{text:"frame",serverHandleID:1,filterFlag:8,weight:1.07,count:1},{text:"meal",serverHandleID:2,filterFlag:32,weight:1.,count:1}];
-        var chassis:Array<Dynamic>=[{name:"frame",handle:1,filterFlag:8,weight:1.07,count:1},{name:"meal",handle:2,filterFlag:32,weight:10.,count:1}];
-        for(w in [1.16,1.334,1.334,1.392,1.16,2.45575])chassis.push({name:"part",handle:10+chassis.length,filterFlag:8,weight:w,count:1});
-        comparePayload=haxe.Json.stringify({items:chassis});
-        menu.SharedData.CurrentWeight=10;
-        P76App.showBag(menu,true);P76Delay.advance(1000);
-        check(p.children[1].text=="护甲 9" && p.children[3].text=="食饮 1" && p.children[9].text=="实重 10","chassis parts included once with discounted food: "+p.children[1].text+" "+p.children[3].text+" "+p.children[9].text);
-        P76App.showBag(menu,false);
-        rows[0].weight=9.90575;
-        rows[1].weight=10.;
-        P76App.showBag(menu,true);P76Delay.advance(1000);
-        check(p.children[1].text=="护甲 9" && p.children[3].text=="食饮 1" && p.children[9].text=="实重 10","do not add parts again to a loaded frame");
-        P76App.showBag(menu,false);
-        rows[0].weight=1.07;
-        rows[1].weight=0.97;
-        chassis[1].weight=9.7;
-        comparePayload=haxe.Json.stringify({items:chassis});
-        P76App.showBag(menu,true);P76Delay.advance(1000);
-        check(p.children[1].text=="护甲 9" && p.children[3].text=="食饮 0","undiscounted food must not mask missing armor when both totals round to 10");
-        P76App.showBag(menu,false);rows=[];P76App.showBag(menu,true);P76Delay.advance(1000);
-        check(actions==0 && P76Delay.waiting()==0 && p.children[0].text=="无法读取负重","never replace with raw item weights");
-        Sys.println(checks+" menu checks passed");
+        Sys.println(count+" HUD checks passed");
     }
 }
+
+#if p76_diagnostics
+private class FailOncePanel extends P76Panel {
+    var once=true;
+    override public function show(s:Array<Float>,total:Float,current:Float):Void{
+        if(once){once=false;throw {errorID:1006,message:"private-id"};}
+        super.show(s,total,current);
+    }
+}
+#end

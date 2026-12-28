@@ -12,6 +12,22 @@ class P76Logic {
         while(last>first && code(s,last-1)<=32)last--;
         return s.substring(first,last);
     }
+    // Strip only a numeric stack suffix. Keep parentheses that are part of a name.
+    public static function stackName(s:String):String {
+        var text=clean(s);
+        if(text.length<3)return text.toLowerCase();
+        var last=code(text,text.length-1);
+        if(last!=41 && last!=0xff09)return text.toLowerCase();
+        var i=text.length-1,digits=false;
+        while(i>0){
+            var ch=code(text,--i);
+            if(ch>=48 && ch<=57){digits=true;continue;}
+            if(ch==32 || ch==44 || ch==46 || ch==160 || ch==0x202f)continue;
+            if(digits && ch==(last==41?40:0xff08))text=clean(text.substring(0,i));
+            break;
+        }
+        return text.toLowerCase();
+    }
     public static function category(flags:Int, label:String, energy:Array<String>):Int {
         if ((flags & 4)!=0) return 0;
         if ((flags & 8)!=0) return 1;
@@ -21,7 +37,7 @@ class P76Logic {
         if ((flags & 16384)!=0) return 5;
         if ((flags & 65536)!=0) {
             if(label==null || energy==null)return 6;
-            var name=clean(~/\s*\([0-9,. ]+\)$/.replace(label,"")).toLowerCase();
+            var name=stackName(label);
             for(k in energy)if(k==name)return 7;
             return 6;
         }
@@ -30,26 +46,14 @@ class P76Logic {
     public static inline function difference(total:Float,current:Float):Int {
         return Math.floor(total+0.000001)-Math.floor(current);
     }
+    // Our SWF uses its own root, so Haxe Boot never installs Math.isFinite.
+    // Only finite values have a zero difference from themselves.
+    public static inline function finite(n:Float):Bool {
+        return n-n==0;
+    }
     public static inline function valid(entry:Dynamic):Bool {
-        return entry!=null && entry.count!=null && entry.count>0 && entry.count<1e10 &&
-            entry.weight!=null && entry.weight>=0 && entry.weight<1e7;
-    }
-    public static function totals(items:Array<Dynamic>,energy:Array<String>):Array<Float> {
-        var sum=[0.,0.,0.,0.,0.,0.,0.,0.,0.];
-        for (entry in items){
-            if (!valid(entry))continue;
-            var n:Float=entry.count, w:Float=entry.isWeightless==true?0.0:entry.weight;
-            var f:Int=entry.filterFlag==null?0:entry.filterFlag;
-            var name:String=entry.text!=null?entry.text:(entry.name==null?"":entry.name);
-            var i=category(f,name,energy);
-            sum[i]+=n*w;
-        }
-        return sum;
-    }
-    public static function norm(t:String):String {
-        if (t==null)return "";
-        var s = ~/<[^>]*>/g.replace(t,"");
-        return ~/[ \t\n\r.,:;()（），。：!！%％+\-★☆✪¬·’_'\/\[\]【】]/g.replace(s.toLowerCase(),"");
+        return entry!=null && entry.count!=null && entry.count>0 &&
+            entry.weight!=null && entry.weight>=0 && finite(entry.weight*entry.count);
     }
     public static function detect(parts:Array<String>):Int {
         var probes=P76Language.probes();

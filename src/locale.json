@@ -1,6 +1,5 @@
 {
   "en": {
-    "learned": "Learned",
     "short": [
       "Wpn",
       "Arm.",
@@ -13,10 +12,6 @@
       "Oth.",
       "Tot."
     ],
-    "noWeight": "Weight unavailable",
-    "ammo": "Other ammo",
-    "energy": "Energy ammo",
-    "other": "Other",
     "display": [
       "Weapons",
       "Armor",
@@ -30,10 +25,10 @@
       "Total"
     ],
     "actual": "Weight",
-    "diff": "Diff"
+    "diff": "Diff",
+    "refresh": "To refresh weights, put junk in your Stash Box or Scrapbox."
   },
   "zhhans": {
-    "learned": "已学",
     "short": [
       "武器",
       "护甲",
@@ -46,10 +41,6 @@
       "其他",
       "合计"
     ],
-    "noWeight": "无法读取负重",
-    "ammo": "其他弹药",
-    "energy": "能量弹药",
-    "other": "其他",
     "display": [
       "武器",
       "护甲",
@@ -63,10 +54,10 @@
       "合计"
     ],
     "actual": "实重",
-    "diff": "偏差"
+    "diff": "偏差",
+    "refresh": "负重未同步，试将背包里的垃圾存入储藏箱或分解箱刷新。"
   },
   "zhhant": {
-    "learned": "已學",
     "short": [
       "武器",
       "裝甲",
@@ -79,10 +70,6 @@
       "其他",
       "合計"
     ],
-    "noWeight": "無法讀取負重",
-    "ammo": "其他彈藥",
-    "energy": "能量彈藥",
-    "other": "其他",
     "display": [
       "武器",
       "裝甲",
@@ -96,10 +83,10 @@
       "合計"
     ],
     "actual": "實重",
-    "diff": "差額"
+    "diff": "差額",
+    "refresh": "負重未同步，試著把背包裡的垃圾存入儲藏箱或拆解箱來更新。"
   },
   "de": {
-    "learned": "Erlernt",
     "short": [
       "Waff.",
       "Rüst.",
@@ -112,10 +99,6 @@
       "Sonst.",
       "Ges."
     ],
-    "noWeight": "Gewicht nicht verfügbar",
-    "ammo": "Übrige Mun.",
-    "energy": "Energiemun.",
-    "other": "Sonstiges",
     "display": [
       "Waffen",
       "Rüstung",
@@ -129,10 +112,10 @@
       "Gesamt"
     ],
     "actual": "Gewicht",
-    "diff": "Diff."
+    "diff": "Diff.",
+    "refresh": "Zum Aktualisieren Schrott in Lager- oder Verwertungskiste legen."
   },
   "es": {
-    "learned": "Aprendido",
     "short": [
       "Armas",
       "Armad.",
@@ -145,10 +128,6 @@
       "Otros",
       "Tot."
     ],
-    "noWeight": "Peso no disponible",
-    "ammo": "Otra munición",
-    "energy": "Mun. de energía",
-    "other": "Otros",
     "display": [
       "Armas",
       "Armadura",
@@ -162,10 +141,10 @@
       "Total"
     ],
     "actual": "Peso",
-    "diff": "Dif."
+    "diff": "Dif.",
+    "refresh": "Guarda chatarra en el alijo o la caja de reciclaje para actualizar el peso."
   },
   "esmx": {
-    "learned": "Aprendido",
     "short": [
       "Armas",
       "Armad.",
@@ -178,10 +157,6 @@
       "Otros",
       "Tot."
     ],
-    "noWeight": "Peso no disponible",
-    "ammo": "Otra munición",
-    "energy": "Mun. de energía",
-    "other": "Otros",
     "display": [
       "Armas",
       "Armadura",
@@ -195,10 +170,10 @@
       "Total"
     ],
     "actual": "Peso",
-    "diff": "Dif."
+    "diff": "Dif.",
+    "refresh": "Guarda chatarra en el alijo o la caja de reciclaje para actualizar el peso."
   },
   "fr": {
-    "learned": "Appris",
     "short": [
       "Armes",
       "Arm.",
@@ -211,10 +186,6 @@
       "Autr.",
       "Tot."
     ],
-    "noWeight": "Poids indisponible",
-    "ammo": "Autres mun.",
-    "energy": "Mun. énergie",
-    "other": "Autres",
     "display": [
       "Armes",
       "Armure",
@@ -228,10 +199,10 @@
       "Total"
     ],
     "actual": "Poids",
-    "diff": "Écart"
+    "diff": "Écart",
+    "refresh": "Pour actualiser le poids, déposez du bric-à-brac dans la cache ou la boîte à recyclage."
   },
   "it": {
-    "learned": "Appresa",
     "short": [
       "Armi",
       "Arm.",
@@ -244,10 +215,6 @@
       "Altro",
       "Tot."
     ],
-    "noWeight": "Peso non disponibile",
-    "ammo": "Altre mun.",
-    "energy": "Mun. energia",
-    "other": "Altro",
     "display": [
       "Armi",
       "Armatura",
@@ -261,10 +228,10 @@
       "Totale"
     ],
     "actual": "Peso",
-    "diff": "Diff."
+    "diff": "Diff.",
+    "refresh": "Per aggiornare il peso, metti i rottami nella cassa scorte o nel contenitore rottami."
   },
   "ja": {
-    "learned": "習得済",
     "short": [
       "武器",
       "防具",
@@ -277,10 +244,6 @@
       "他",
       "合計"
     ],
-    "noWeight": "重量を取得できません",
-    "ammo": "その他の弾薬",
-    "energy": "エネルギー弾",
-    "other": "その他",
     "display": [
       "武器",
       "防具",
@@ -294,10 +257,10 @@
       "合計"
     ],
     "actual": "重量",
-    "diff": "差分"
+    "diff": "差分",
+    "refresh": "重量の更新はジャンクを収納箱かスクラップボックスへ。"
   },
   "ko": {
-    "learned": "습득",
     "short": [
       "무기",
       "방어구",
@@ -310,10 +273,6 @@
       "기타",
       "합계"
     ],
-    "noWeight": "무게를 읽을 수 없음",
-    "ammo": "기타 탄약",
-    "energy": "에너지 탄약",
-    "other": "기타",
     "display": [
       "무기",
       "방어구",
@@ -327,10 +286,10 @@
       "합계"
     ],
     "actual": "무게",
-    "diff": "차이"
+    "diff": "차이",
+    "refresh": "무게를 갱신하려면 잡동사니를 보관함이나 고철 상자에 넣으세요."
   },
   "pl": {
-    "learned": "Poznano",
     "short": [
       "Broń",
       "Panc.",
@@ -343,10 +302,6 @@
       "Inne",
       "Razem"
     ],
-    "noWeight": "Nie można odczytać wagi",
-    "ammo": "Inna amunicja",
-    "energy": "Amun. energ.",
-    "other": "Inne",
     "display": [
       "Broń",
       "Pancerz",
@@ -360,10 +315,10 @@
       "Razem"
     ],
     "actual": "Waga",
-    "diff": "Różn."
+    "diff": "Różn.",
+    "refresh": "Aby odświeżyć wagę, przenieś złom do skrytki lub skrzyni na złom."
   },
   "ptbr": {
-    "learned": "Aprendido",
     "short": [
       "Armas",
       "Arm.",
@@ -376,10 +331,6 @@
       "Outr.",
       "Tot."
     ],
-    "noWeight": "Peso indisponível",
-    "ammo": "Outras mun.",
-    "energy": "Mun. de energia",
-    "other": "Outros",
     "display": [
       "Armas",
       "Armadura",
@@ -393,10 +344,10 @@
       "Total"
     ],
     "actual": "Peso",
-    "diff": "Dif."
+    "diff": "Dif.",
+    "refresh": "Guarde sucata no estoque ou na caixa de sucata para atualizar o peso."
   },
   "ru": {
-    "learned": "Изучено",
     "short": [
       "Оруж.",
       "Броня",
@@ -409,10 +360,6 @@
       "Проч.",
       "Всего"
     ],
-    "noWeight": "Вес недоступен",
-    "ammo": "Прочие боепр.",
-    "energy": "Энергобоепр.",
-    "other": "Прочее",
     "display": [
       "Оружие",
       "Броня",
@@ -426,6 +373,7 @@
       "Всего"
     ],
     "actual": "Вес",
-    "diff": "Разн."
+    "diff": "Разн.",
+    "refresh": "Чтобы обновить вес, переложите хлам в тайник или ящик для хлама."
   }
 }

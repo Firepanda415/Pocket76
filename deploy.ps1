@@ -1,9 +1,9 @@
-param([switch]$Disable,[string]$Game='C:\Program Files (x86)\Steam\steamapps\common\Fallout76',
+param([switch]$Disable,[switch]$TestPackage,[string]$Game='C:\Program Files (x86)\Steam\steamapps\common\Fallout76',
       [string]$Ini=(Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'My Games\Fallout 76\Fallout76Custom.ini'))
 $ErrorActionPreference='Stop'
 $iniPath=(Resolve-Path -LiteralPath $Ini).Path
 $data=Join-Path $Game 'Data'
-$base='Pocket76.ba2'
+$base=if($TestPackage){'Pocket76InventoryTest.ba2'}else{'Pocket76.ba2'}
 $to=Join-Path $data $base
 $source=Join-Path $PSScriptRoot "dist\$base"
 $original=[IO.File]::ReadAllBytes($iniPath)
@@ -14,15 +14,17 @@ if($lines.Count -ne 1){throw 'Archive list missing or ambiguous'}
 $line=$lines[0]
 $offset=$line.Value.IndexOf('=')+1
 $old=$line.Value.Substring($offset)
-$names=@($old.Split(',') | ForEach-Object {$_.Trim()} | Where-Object {$_ -ne '' -and $_ -ne $base})
+$names=@($old.Split(',') | ForEach-Object {$_.Trim()} | Where-Object {$_ -ne '' -and $_ -notin 'Pocket76.ba2','Pocket76InventoryTest.ba2'})
 $next=@()
 if(!$Disable){
+    if(Get-Process -Name Fallout76 -ErrorAction SilentlyContinue){throw 'Close Fallout 76 before replacing the HUD archive'}
     $exe=(Get-Item -LiteralPath (Join-Path $Game 'Fallout76.exe')).VersionInfo.FileVersion
     if($exe -ne '1.7.28.16'){throw 'Unexpected game version'}
-    if(!(Test-Path -LiteralPath (Join-Path $Game 'dxgi.dll'))){throw 'xScal missing'}
+    $version=(Get-Item -LiteralPath (Join-Path $Game 'dxgi.dll')).VersionInfo.FileVersion
+    if(!$version -or [version]$version -lt [version]'0.7.45'){throw 'xScal 0.7.45 or newer is required'}
     if(!(Test-Path -LiteralPath $source)){throw 'Build the package first'}
-    foreach($menu in 'newpipboymenu.swf','newpipboy_invpage.swf'){
-        if(Test-Path -LiteralPath (Join-Path $data "interface\$menu")){throw "Loose override found for $menu"}
+    foreach($file in 'Pocket76.swfxl','Pocket76.swf'){
+        if(Test-Path -LiteralPath (Join-Path $data "interface\$file")){throw "Loose Pocket76 file found: $file"}
     }
 }
 foreach($name in $names){
