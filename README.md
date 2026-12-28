@@ -1,78 +1,84 @@
-# Pocket76 · Pip-Boy Weight Breakdown
+# Pocket76 · Pip-Boy Weight Breakdown (All Languages)
 
-**2.0 · 2026-12-28** · Fallout 76 for Windows · Steam 1.7.28.16 · 13 languages
+**2.0 · 2026-12-28** · Fallout 76 for Windows · Steam 1.7.28.16 · 13 languages / 13 种语言
 
-[Download 2.0 / 下载正式版](https://github.com/Firepanda415/Pocket76/releases/download/v2.0-2026-12-28/Pocket76-2.0-2026-12-28-FO76-1.7.28.16.zip) · [Nexus Mods](https://www.nexusmods.com/fallout76/mods/4703) · [简体中文](#简体中文) · [Build / 构建](#build)
+**[Download 2.0 / 下载正式版](https://github.com/Firepanda415/Pocket76/releases/download/v2.0-2026-12-28/Pocket76-2.0-2026-12-28-FO76-1.7.28.16.zip)** · [Nexus Mods](https://www.nexusmods.com/fallout76/mods/4703) · [Release 2.0](https://github.com/Firepanda415/Pocket76/releases/tag/v2.0-2026-12-28) · [简体中文](#简体中文) · [Build / 构建](#build)
+
+**Dependencies / 前置** · [xScal 0.7.45+](https://www.nexusmods.com/fallout76/mods/4183) · [Address Library](https://www.nexusmods.com/fallout76/mods/4298)
 
 ## English
 
-Open **Pip-Boy → ITEM** to see what's weighing you down. Two rows show estimated weights for weapons, armor, apparel, food and drink, aid, junk, ballistic ammo, energy ammo and other items. The panel follows your game language and updates without changing your selection.
+See what's weighing you down. Open **Pip-Boy → ITEM** for a two-row breakdown of weapons, armor, apparel, food and drink, aid, junk, ballistic ammo, energy ammo and other items. It follows your game language and updates without moving your selection.
 
-![Pocket76 showing carry weight by category below the Pip-Boy inventory](screenshots/Pocket76-2.0-2026-12-28-en.jpg)
+![Pocket76 showing nine weight categories and 258 total weight on the Weapons tab](screenshots/Pocket76-2.0-2026-12-28-en.png)
 
-### First install · 2.0 · 2026-12-28
+### If you see Diff
 
-1. Close Fallout 76. Install [xScal](https://www.nexusmods.com/fallout76/mods/4183) **0.7.45 or newer** and the [Address Library](https://www.nexusmods.com/fallout76/mods/4298) for your game version.
-2. Extract `Pocket76.ba2` into `Fallout76\Data`.
-3. Open `Documents\My Games\Fallout 76\Fallout76Custom.ini` (Steam). Under `[Archive]`, add `Pocket76.ba2` once to `sResourceArchive2List`. Keep existing entries and separate them with commas.
+**Weight** is your actual carry weight. **Diff** appears when the estimate is off by 2 or more whole units. Give the game a few seconds after loading or changing perks or gear. If it persists, **move junk into a Stash Box or Scrapbox** and reopen **ITEM**.
 
-If the list is missing, add `sResourceArchive2List=Pocket76.ba2` under `[Archive]`. Create the file or section only if needed.
+### Installation - First install · 2.0 · 2026-12-28
 
-### Upgrading from 1.0 or 1.1 · through 2026-12-27
+1. Install [xScal 0.7.45 or newer](https://www.nexusmods.com/fallout76/mods/4183) and the [Address Library](https://www.nexusmods.com/fallout76/mods/4298) for your game version.
+2. Extract `Pocket76.ba2` to `Fallout76\Data`.
+3. In `Documents\My Games\Fallout 76\Fallout76Custom.ini` (Steam), append `,Pocket76.ba2` to `sResourceArchive2List` under `[Archive]`. Keep the other entries. If the file or section is missing, create it. For an empty list, use this without a leading comma.
 
-Close the game, update xScal and replace the old `Pocket76.ba2`. Keep its existing INI entry. If a mod manager installed 1.x, remove that copy through the manager first. Remove any renamed Pocket76 copies and their INI entries. No need to delete individual SWF files.
+```ini
+[Archive]
+sResourceArchive2List=Pocket76.ba2
+```
 
-### If the weights look wrong
+### Installation - Updating from 1.0 or 1.1 · through 2026-12-27
 
-**Weight** is the game's total. **Diff** appears when the estimate differs by at least 2 whole units. Wait a few seconds after loading, swapping perks or changing power armor. If the difference persists, **move some junk to a Stash Box or Scrapbox**, then reopen ITEM.
+Update xScal and replace the old BA2. Keep one INI entry. Remove renamed copies and their entries. If a mod manager installed the old version, uninstall it there first.
 
-Category numbers drop decimals after summing, so the visible numbers may not add up to Weight. Pocket76 keeps up to seven days or 256 KiB of local weight logs.
+### Compatibility (2.0 and later)
 
-### Compatibility
+This mod does not modify or replace any original game files or dependency files. Version 2.0 contains only `interface/Pocket76.swfxl`. No HUDModLoader, special load order or edits to `xscal.ini` or `hudmodloader.ini` are required.
 
-2.0 uses [xScal's HUD loader](https://dcma.pl/xscal/api/hud-mods.html). The archive contains only `interface/Pocket76.swfxl`. It needs no HUDModLoader, special load order or edits to `xscal.ini` or `hudmodloader.ini`.
+### Compatibility (1.x)
 
-1.x replaced `interface/NewPipboyMenu.swf` and `interface/NewPipboy_InvPage.swf`. Replacing the old archive removes both overrides and the shared-file conflict with Camp Swap Lock. Other HUD panels can still overlap on screen.
+1.x replaced `interface/NewPipboyMenu.swf` and `interface/NewPipboy_InvPage.swf`. Replacing the old BA2 with version 2.0 removes both overrides and resolves the file conflict with Camp Swap Lock.
 
-### Uninstall · 1.x and 2.0
+### Uninstall (1.x and 2.0)
 
-Close the game. Remove `Pocket76.ba2` from the INI list and delete only `Fallout76\Data\Pocket76.ba2`, or uninstall it through your mod manager and check the list. Keep shared dependencies and other mods' files. If present, `Data\modsdata\pocket76weights.json` is an optional local log you can delete.
+Remove `Pocket76.ba2` from the INI list and delete `Fallout76\Data\Pocket76.ba2`. For a managed install, uninstall through your manager and check the INI. Leave shared dependencies and SWF files alone. You may also delete `Data\modsdata\pocket76weights.json` if present.
 
 ## 简体中文
 
-**Pocket76 · 哔哔小子负重明细** · 2.0 · 2026-12-28 · Steam 1.7.28.16 · 支持 13 种语言
+打开**哔哔小子 → 物品**，两行看清什么最占负重。面板按武器、护甲、穿着、食饮、药品、垃圾、实弹、能量弹药和其他物品显示估算重量。跟随游戏语言自动更新，不会切换选中物品。
 
-打开**哔哔小子 → 物品**，两行就能看出什么最占负重。面板按武器、护甲、穿着、食饮、药品、垃圾、实弹、能量弹药和其他物品显示估算重量，跟随游戏语言自动更新，不会切换选中的物品。
+![哔哔小子装甲页下方的九类物品负重和实重 258](screenshots/Pocket76-2.0-2026-12-28-zh-CN.png)
 
-![哔哔小子负重明细，显示九类物品和当前负重](screenshots/Pocket76-2.0-2026-12-28-zh-CN.jpg)
+### 出现偏差时
 
-### 首次安装 · 2.0 · 2026-12-28
+「实重」是游戏给出的当前负重。整数差达到 2 点时会显示「偏差」。刚进世界、换卡或穿脱装备后先等几秒。若仍有偏差，试将背包里的垃圾存入**储藏箱或分解箱**，再打开「物品」查看。
 
-1. 退出游戏。安装 [xScal](https://www.nexusmods.com/fallout76/mods/4183) **0.7.45 或更新版本**，以及与游戏版本匹配的 [Address Library](https://www.nexusmods.com/fallout76/mods/4298)。
+### 安装步骤 - 首次安装 · 2.0（2026-12-28 和之后的文件）
+
+1. 安装 [xScal 0.7.45 或更新版本](https://www.nexusmods.com/fallout76/mods/4183)和与游戏版本匹配的 [Address Library](https://www.nexusmods.com/fallout76/mods/4298)。
 2. 将 `Pocket76.ba2` 解压到 `Fallout76\Data`。
-3. Steam 版打开 `文档\My Games\Fallout 76\Fallout76Custom.ini`，在 `[Archive]` 下的 `sResourceArchive2List` 末尾加上 `,Pocket76.ba2`。保留已有条目，用英文逗号分隔，只添加一次。
+3. Steam 版打开 `文档\My Games\Fallout 76\Fallout76Custom.ini`，在 `[Archive]` 下的 `sResourceArchive2List` 末尾追加 `,Pocket76.ba2`。使用英文逗号，保留其他条目。文件或分组不存在时再新建。首次添加 Mod 时按下面两行填写，不加前导逗号。
 
-如果没有这一行，在 `[Archive]` 下写入 `sResourceArchive2List=Pocket76.ba2`。文件或分组不存在时再新建。
+```ini
+[Archive]
+sResourceArchive2List=Pocket76.ba2
+```
 
-### 从 1.0 或 1.1 升级 · 2026-12-27 及以前
+### 安装步骤 - 从 1.0 或 1.1 升级（2026-12-27 及以前的文件）
 
-退出游戏，先更新 xScal，再用新版覆盖原来的 `Pocket76.ba2`，保留已有的 INI 条目。如果旧版由 Mod 管理器安装，先在管理器中移除旧版。若以前给 Pocket76 改过文件名，清掉旧副本和对应条目。无需单独删除 SWF 文件。
+退出游戏，先更新 xScal，再覆盖旧版 BA2。INI 中保留一条 `Pocket76.ba2` 即可。若以前改过文件名，清掉旧副本和对应条目。若旧版由 Mod 管理器安装，先通过管理器卸载旧版。
 
-### 负重有偏差时
+### 兼容性（2.0 及以上）
 
-**实重**是游戏给出的总重。估算与实重的整数差达到 2 点时会显示**偏差**。刚进世界、换卡或穿脱动力甲后，先等几秒。如果仍有偏差，试将背包里的垃圾存入**储藏箱或分解箱**，再打开「物品」查看。
+本 Mod 在 2.0 及以上版本不修改或替换任何游戏原版文件及前置 Mod 的文件。2.0 包内只有 `interface/Pocket76.swfxl`。无需 HUDModLoader 或特殊排序，不用修改 `xscal.ini` 和 `hudmodloader.ini`。
 
-每类重量先求和再舍去小数，因此屏幕上的整数相加可能与实重不同。负重日志只保存在本机，最多保留 7 天，上限为 256 KiB。
+### 兼容性（1.x）
 
-### 兼容性
+1.x 替换了 `interface/NewPipboyMenu.swf` 和 `interface/NewPipboy_InvPage.swf`。用 2.0 版 BA2 覆盖旧文件，即可移除这两处替换，解决与 Camp Swap Lock 的同名文件冲突。
 
-2.0 由 [xScal 直接加载](https://dcma.pl/xscal/api/hud-mods.html)，包内只有 `interface/Pocket76.swfxl`。无需 HUDModLoader，无需特殊排序，也不用修改 `xscal.ini` 或 `hudmodloader.ini`。
+### 卸载（1.x 和 2.0 通用）
 
-1.x 会替换 `interface/NewPipboyMenu.swf` 和 `interface/NewPipboy_InvPage.swf`。覆盖旧包后，这两项替换会一并移除，解决了与 Camp Swap Lock 的同名文件冲突。其他 HUD 面板仍可能在屏幕上重叠。
-
-### 卸载 · 1.x 和 2.0 通用
-
-退出游戏，从 INI 列表移除 `Pocket76.ba2`，只删除 `Fallout76\Data\Pocket76.ba2`。若用 Mod 管理器安装，在管理器里卸载后检查 INI 列表即可。保留共用前置和其他 Mod 的文件。如需清理本地日志，可删除 `Data\modsdata\pocket76weights.json`（如有）。
+从 INI 列表移除 `Pocket76.ba2`，删除 `Fallout76\Data\Pocket76.ba2`。若用 Mod 管理器安装，通过管理器卸载后检查 INI 即可。保留共用前置，无需单独删除 SWF 文件。如需清理本地日志，可删除 `Data\modsdata\pocket76weights.json`（如有）。
 
 <a id="build"></a>
 
