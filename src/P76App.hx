@@ -1,14 +1,11 @@
-// xScal 0.7.45+. Listen for loadout changes only while ITEM is visible.
-// Always defer reads until the event has returned.
+// Watch the Pip-Boy menu as a whole. Inventory reads run after events return.
 class P76App {
-    static inline var ITEM_PAGE=2;
+    public static inline var VERSION="2.0.3";
     var xs:Dynamic;
     var panel:P76Panel;
     var lang:Int;
     var words:Dynamic;
     var provider:String->Dynamic;
-    var pages:Dynamic;
-    var changes:Dynamic;
     var id=0;
     var inventoryId=0;
     var characterId=0;
@@ -18,34 +15,48 @@ class P76App {
     var waiting=false;
     var unresolved=false;
     var lastSums:Array<Float>;
+    var lastQuests:Array<Float>;
     var lastTotal:Float;
     var lastRows=0;
     var lightCheck=false;
+    static inline var MAX_RETRIES=2;
     var retries=0;
+    var retryAudit=false;
+    var holdingVerified=false;
     var running=false;
     var inPip=false;
-    var inPowerArmor=false;
-    var page=0;
-    var active=false;
+    var inPowerArmor:Null<Bool>;
     var attempt=0;
-    var delay=new P76Delay();
-    var pageListener:Dynamic->Void;
-    var changeListener:Dynamic->Void;
-    var watchAttempted=false;
+    var delay:P76Delay;
+    var redraw:P76Delay;
+    var session=0;
+    var generation=0;
+    var startedRead=false;
     var lastMode="";
     var lastMenu="";
+    var guard:P76MenuGuard;
+    var reportedGuard=false;
+    var visit=0;
+    var reportedDraw=false;
+    var reportedQuest=false;
+    var receivedHud=false;
     #if p76_diagnostics
     var diagnostics=0;
+    var hudEvents=0;
+    public function hudSummary():String{
+        return "events="+hudEvents+" last="+lastMode+"/"+lastMenu+" open="+inPip+
+            " visit="+visit+" attempt="+attempt+" visible="+(panel!=null && panel.visible);
+    }
     var probe:P76Debug;
     var lastShown=0.;
     #end
 
     public function new(api:Dynamic,view:P76Panel,language:Int,readProvider:String->Dynamic){
         xs=api;panel=view;lang=language;provider=readProvider;
+        delay=new P76Delay(view);
+        redraw=new P76Delay(view);
         words=P76Language.words(language);
         #if p76_diagnostics probe=new P76Debug(xs,panel,provider); #end
-        pageListener=onPage;
-        changeListener=onChanges;
     }
     function log(s:String):Void{
         try{xs.call("Debug.Log","Pocket76 "+s);}catch(_:Dynamic){}
@@ -53,80 +64,81 @@ class P76App {
     public function start():Void{
         if(running)return;
         running=true;
-        try{id=xs.subscribe("Game.GetHUDState",onState);}
+        inPowerArmor=null;
+        reportedGuard=false;reportedQuest=false;receivedHud=false;visit=0;
+        var owner=++session;
+        try{id=xs.subscribe("Game.GetHUDState",function(data:Dynamic,name:String){
+            if(owner==session)onState(data,name);
+        });}
         catch(_:Dynamic){id=0;}
-        log("2.0 HUD "+(#if p76_diagnostics P76Debug.label #else "release" #end)+" subscription="+id+" lang="+P76Language.codes()[lang]);
+        log(VERSION+" HUD "+(#if p76_diagnostics P76Debug.label #else "release" #end)+" subscription="+id+" lang="+P76Language.codes()[lang]);
         #if p76_diagnostics probe.boot(); #end
-        if(id<=0){stop();return;}
+        // A failed xScal subscription must not prevent the independent HUD
+        // watchers in observeMenus() from starting.
+        if(id<=0)log("HUD events unavailable, waiting for native menu");
     }
     public function stop():Void{
         running=false;
+        session++;generation++;
+        if(guard!=null){guard.stop();guard=null;}
+        redraw.cancel();
         delay.cancel();
         unwatchLoadout();
         #if p76_diagnostics probe.close(); #end
-        active=false;inPip=false;if(panel!=null)panel.visible=false;
+        inPip=false;
+        if(panel!=null)panel.visible=false;
         if(id>0)try{xs.unsubscribe(id);}catch(_:Dynamic){}
-        id=0;
-        if(pages!=null)try{pages.removeEventListener("change",pageListener);}catch(_:Dynamic){}
-        if(changes!=null)try{changes.removeEventListener("change",changeListener);}catch(_:Dynamic){}
-        pages=null;changes=null;watchAttempted=false;page=0;
-        lastMode="";lastMenu="";
+        id=0;lastMode="";lastMenu="";
     }
-    function watch(key:String,callback:Dynamic->Void):Dynamic{
+    public function observeMenus():Void{
+        if(!running || guard!=null)return;
+        guard=new P76MenuGuard(provider,reconcile,confirmMenu,panel);
+        guard.start();
+    }
+    function confirmMenu():Null<Bool>{
+        if(!running)return null;
         try{
-            var p:Dynamic=provider(key);
-            if(p!=null){p.addEventListener("change",callback);return p;}
-        }catch(e:Dynamic){log("provider unavailable "+key);}
-        return null;
+            var hud=xs.callAsObject("Game.GetHUDState");
+            if(hud==null || hud.menus==null || hud.menus.menuStackA==null)return null;
+            var mode:String=hud.mode==null || hud.mode.hudMode==null?"":hud.mode.hudMode;
+            return P76MenuGuard.isOpen(P76MenuGuard.top(hud.menus),mode);
+        }catch(_:Dynamic){return null;}
     }
-    function bindPages():Void{
-        if(watchAttempted)return;
-        watchAttempted=true;
-        pages=watch("PageTabData",pageListener);
-        changes=watch("PipBoyChangesProvider",changeListener);
-        #if p76_diagnostics log("tabs="+(pages!=null)+" changes="+(changes!=null)); #end
+    function observeArmor(mode:Dynamic):Bool{
+        if(mode==null || mode.inPowerArmor==null || inPowerArmor==mode.inPowerArmor)return false;
+        var previous=inPowerArmor;
+        inPowerArmor=mode.inPowerArmor;
+        if(previous!=null)log(inPowerArmor==true?"power armor enter":"power armor exit");
+        return previous!=null || inPowerArmor==true || unresolved;
     }
-    function setPage(value:Dynamic):Void{
-        if(value==null)return;
-        var index=Std.int(value);
-        if(index<0 || index>4 || index==page)return;
-        page=index;
-        #if p76_diagnostics
-        if(inPip){
-            log("page="+index);
-            probe.page(true,index);
+    function reconcile(open:Bool,mode:Dynamic):Void{
+        if(!running || open==inPip)return;
+        observeArmor(mode);
+        if(!reportedGuard){
+            reportedGuard=true;
+            log("native menu recovery open="+open+" last="+lastMode+"/"+lastMenu);
         }
-        #end
-        update();
-    }
-    function onPage(e:Dynamic):Void{
-        if(running && e!=null && e.data!=null)setPage(e.data.PageIndex);
-    }
-    function onChanges(e:Dynamic):Void{
-        if(!running || e==null || e.data==null)return;
-        readChanges(e.data);
-    }
-    function readChanges(data:Dynamic):Void{
-        var list:Array<Dynamic>=data==null?null:data.changes;
-        if(list!=null)for(v in list)if(v!=null && v.type==1){setPage(v.primaryValue);return;}
+        setOpen(open,"native");
     }
     function onState(data:Dynamic,name:String):Void{
         if(!running || data==null)return;
-        var stack:Array<Dynamic>=data.menus==null?null:data.menus.menuStackA;
-        var mode:String=data.mode==null || data.mode.hudMode==null?"":data.mode.hudMode;
-        var top="";
-        if(stack!=null){
-            // On PC the active menu sits underneath the cursor layer.
-            var i=stack.length;
-            while(i>0){
-                var entry=stack[--i];
-                if(entry==null || entry.menuName==null || entry.menuName=="CursorMenu")continue;
-                top=entry.menuName;break;
-            }
+        if(!receivedHud){
+            receivedHud=true;
+            log("first HUD event");
         }
-        var armorChanged=data.mode!=null && data.mode.inPowerArmor!=null && inPowerArmor!=data.mode.inPowerArmor;
-        if(armorChanged)inPowerArmor=data.mode.inPowerArmor;
-        if(mode==lastMode && top==lastMenu && !armorChanged)return;
+        #if p76_diagnostics hudEvents++; #end
+        var top=P76MenuGuard.top(data.menus);
+        var mode:String=data.mode==null || data.mode.hudMode==null?"":data.mode.hudMode;
+        var armorChanged=observeArmor(data.mode);
+        // A native close can occur between two identical xScal opens.
+        // Compare visibility to the accepted state across both sources.
+        var open=P76MenuGuard.isOpen(top,mode);
+        // A partial event (e.g. only meters) says nothing about menu closure.
+        if(!open && (data.menus==null || data.menus.menuStackA==null)){
+            if(armorChanged && inPip)changed("equipment");
+            return;
+        }
+        var accept=guard==null || (open==inPip && mode==lastMode && top==lastMenu) || guard.primary(top,mode);
         lastMode=mode;lastMenu=top;
         #if p76_diagnostics
         if(diagnostics<24){
@@ -134,46 +146,46 @@ class P76App {
             log("HUD mode="+mode+" top="+top);
         }
         #end
-        var key=top.toLowerCase();
-        var pipMode=mode.toLowerCase()=="pipboy" || mode.toLowerCase()=="pipboyhudmode";
-        var open=switch(key){
-            case "pipboymenu","newpipboymenu","pipboy":true;
-            case "","hudmenu":pipMode;
-            default:false;
-        };
-        if(open==inPip){
-            if(armorChanged && active)changed("equipment");
+        if(!accept || open==inPip){
+            if(armorChanged && inPip)changed("equipment");
             return;
         }
-        if(open){
-            bindPages();
-            // The first page change may already have fired before the HUD saw
-            // the menu open. Read the current snapshot before scheduling work.
-            if(changes!=null)try{readChanges(changes.data);}catch(_:Dynamic){}
-            if(pages!=null)try{if(pages.data!=null)setPage(pages.data.PageIndex);}catch(_:Dynamic){}
-            #if p76_diagnostics log("open page="+page); #end
-        }else if(pages==null && changes==null)watchAttempted=false;
-        inPip=open;
-        #if p76_diagnostics probe.page(open,page); #end
-        update();
+        setOpen(open,"xScal");
     }
-    function update():Void{
-        var want=running && inPip && page==ITEM_PAGE;
-        if(want==active)return;
-        active=want;
+    function setOpen(open:Bool,source:String):Void{
+        if(!running || open==inPip)return;
+        inPip=open;
+        var token=++generation;
+        holdingVerified=false;
+        redraw.cancel();
         delay.cancel();
         if(panel!=null)panel.visible=false;
-        if(!want){unwatchLoadout();return;}
+        #if p76_diagnostics probe.menu(open); #end
+        if(!open){
+            unwatchLoadout();
+            log("Pip-Boy close #"+visit+" via="+source+" last="+lastMode+"/"+lastMenu+
+                " read="+startedRead+" drawn="+reportedDraw);
+            return;
+        }
+        visit++;reportedDraw=false;startedRead=false;
+        log("Pip-Boy open #"+visit+" via="+source);
         // Returning from either card screen also enters here. There is no
         // Game.GetPerks event and no reason to read cards in a closed menu.
-        firstList=true;unresolved=false;lastSums=null;lightCheck=false;retries=0;
+        firstList=true;unresolved=false;lastSums=null;lightCheck=false;retries=0;retryAudit=false;
         lastWeight=null;lastLimit=null;waiting=true;
-        try{inventoryId=xs.subscribe("Game.GetHUDInventory",onItems);}catch(_:Dynamic){inventoryId=0;}
-        try{characterId=xs.subscribe("Game.GetCharacter",onWeight);}catch(_:Dynamic){characterId=0;}
+        // Start the fresh read independently of both optional subscriptions.
+        // Old callbacks can arrive after a world change or rapid close/reopen.
+        attempt=0;delay.after(1,read);
+        try{inventoryId=xs.subscribe("Game.GetHUDInventory",function(data:Dynamic,name:String,items:Array<Dynamic>){
+            if(token==generation)onItems(data,name,items);
+        });}catch(_:Dynamic){inventoryId=0;}
+        try{characterId=xs.subscribe("Game.GetCharacter",function(data:Dynamic,name:String){
+            if(token==generation)onWeight(data,name);
+        });}catch(_:Dynamic){characterId=0;}
+        if(inventoryId<=0 || characterId<=0)log("partial notifications #"+visit);
         #if p76_diagnostics
         probe.note("events items="+inventoryId+" weight="+characterId);
         #end
-        attempt=0;delay.after(1,read);
     }
     function unwatchLoadout():Void{
         if(inventoryId>0)try{xs.unsubscribe(inventoryId);}catch(_:Dynamic){}
@@ -181,7 +193,11 @@ class P76App {
         inventoryId=0;characterId=0;waiting=false;
     }
     function changed(reason:String):Void{
-        if(!active || !running || waiting)return;
+        if(!inPip || !running || waiting)return;
+        // The scheduled read includes the latest rows. Repeated inventory
+        // notifications must not keep pushing a pending audit into the future.
+        if(reason=="inventory" && (retryAudit || holdingVerified))return;
+        retryAudit=false;
         #if p76_diagnostics probe.note("refresh "+reason); #end
         // Worn slots can update before carry weight. A weight notification
         // replaces this one-shot fallback, including during a rapid swap.
@@ -192,18 +208,18 @@ class P76App {
         attempt=0;delay.after(equipment?750:150,read);
     }
     function onWeight(data:Dynamic,name:String):Void{
-        if(!active || data==null || data.character==null)return;
+        if(!inPip || data==null || data.character==null)return;
         var player:Dynamic=data.character;
         if(player.currWeight!=null && (lastWeight==null || Math.abs(player.currWeight-lastWeight)>0.0001 ||
             (lastLimit!=null && player.maxWeight!=lastLimit)))changed("weight");
         lastWeight=player.currWeight;lastLimit=player.maxWeight;
     }
     function onItems(data:Dynamic,name:String,items:Array<Dynamic>):Void{
-        if(!active)return;
+        if(!inPip)return;
         // The subscription sends the full snapshot once. The opening read
         // already covers that snapshot. Later delivery gaps use null too.
         if(items==null){
-            if(!firstList)changed("snapshot");
+            if(!firstList || !reportedDraw || lastSums==null)changed("snapshot");
             firstList=false;return;
         }
         firstList=false;
@@ -217,10 +233,10 @@ class P76App {
         }
         if(refresh || (unresolved && items.length>0))changed("inventory");
     }
-    // Retry only while a disagreement remains. A real change or tab switch
-    // cancels the timer. Identical input never repeats the expensive audit.
+    // Retry only while a disagreement remains. A real change or menu close
+    // cancels the timer. Only incomplete inputs need the final audit.
     function retryIfStale():Void{
-        if(!unresolved || retries>=2)return;
+        if(!unresolved || retries>=MAX_RETRIES)return;
         retries++;
         delay.after(retries==1?450:1000,function(){
             lightCheck=true;attempt=0;read();
@@ -228,6 +244,8 @@ class P76App {
     }
     function unchanged(menu:P76Mass,current:Float):Bool{
         if(lastSums==null || lastRows!=menu.length || current!=lastTotal)return false;
+        if((lastQuests==null)!=(menu.quests==null))return false;
+        if(lastQuests!=null)for(i in 0...9)if(menu.quests[i]!=lastQuests[i])return false;
         for(i in 0...9)if(menu.sums[i]!=lastSums[i])return false;
         return true;
     }
@@ -244,14 +262,32 @@ class P76App {
     function pending():Void{
         if(attempt<3)delay.after(100*attempt,read);
         else {
-            waiting=false;unresolved=true;lastSums=null;log("weight data pending");
+            redraw.cancel();
+            waiting=false;unresolved=true;lastSums=null;retryAudit=false;
+            holdingVerified=false;
+            if(attempt!=3)return;
+            // Keep the early hint, then give late HUD data one more chance.
+            delay.after(1000,read);
+            log("weight data pending");
             if(panel!=null)try{panel.unavailable();}catch(e:Dynamic){failure("refresh hint",e);}
         }
     }
     function read():Void{
-        if(!active)return;
+        if(!running || !inPip)return;
         waiting=true;
         attempt++;
+        var token=generation;
+        if(!startedRead){
+            startedRead=true;
+            log("Pip-Boy read #"+visit);
+        }
+        try{readCurrent(token);}catch(e:Dynamic){
+            if(token!=generation)return;
+            failure("weight read #"+visit,e);
+            pending();
+        }
+    }
+    function readCurrent(token:Int):Void{
         var cur:Dynamic=null;
         var rows:Array<Dynamic>=null;
         try{
@@ -265,6 +301,7 @@ class P76App {
             var hud:Dynamic=get("Game.GetHUDInventory");
             if(hud!=null && hud.inventory!=null)rows=hud.inventory.InventoryList;
         }catch(e:Dynamic){failure("HUD inventory",e);}
+        if(token!=generation)return;
         #if p76_diagnostics
         try{probe.inputs(cur,rows);}catch(e:Dynamic){failure("input summary",e);}
         #end
@@ -284,39 +321,58 @@ class P76App {
             energy=words.energyNames;
             menu=new P76Mass(rows,energy);
         }catch(e:Dynamic){
-            waiting=false;
             failure("category sum",e);
             #if p76_diagnostics
             probe.mark("SUM ?",false);probe.extra(null);
             #end
-            return;
+            pending();return;
         }
-        if(lightCheck && unchanged(menu,current)){
+        var same=lightCheck && unchanged(menu,current);
+        if(same && !(retryAudit && retries==MAX_RETRIES)){
             waiting=false;
+            if(holdingVerified && retries==MAX_RETRIES){
+                holdingVerified=false;
+                render(token,menu.sums,menu.total,current,true);
+            }
             #if p76_diagnostics probe.checked(lastShown);probe.drawn(); #end
             retryIfStale();return;
         }
+        retryAudit=false;
         lightCheck=false;
         var delta=P76Logic.difference(menu.total,current);
-        var mismatch=Math.abs(delta)>=2;
+        var questMatch=menu.matchesWithoutQuests(menu.total,current);
+        var mismatch=!questMatch && Math.abs(delta)>=2;
         #if p76_diagnostics
         log("weight rows="+menu.length+" total="+menu.total+" game="+current+" delta="+delta);
         try{probe.result(menu);}catch(e:Dynamic){failure("result summary",e);}
         #end
-        if(mismatch && attempt==1){delay.after(150,read);return;}
-        if(!active)return;
+        if(mismatch && attempt==1 && !same){delay.after(150,read);return;}
+        if(!inPip)return;
         waiting=false;
         var diagnostic:P76Mass=null;
         var raw:Dynamic=null;
         var check:P76Check=null;
+        var missing:String=null;
         var sums=menu.sums,total=menu.total;
+        if(questMatch){
+            sums=menu.sums.copy();
+            menu.subtractQuests(sums);
+            total-=menu.questWeight;
+            #if p76_diagnostics probe.checked(total); #end
+        }
         if(mismatch)try{
             var cards=get("Game.GetPerks");
-            raw=get("Game.GetInventory");
-            if(raw!=null && raw.items!=null){
+            var perks:Array<Dynamic>=cards==null?null:cards.perks;
+            if(!P76Check.hasCards(perks))missing="cards_missing";
+            else {
+                raw=get("Game.GetInventory");
+                if(raw==null || raw.items==null || (raw.items.length==0 && rows.length>0))
+                    missing="inventory_missing";
+            }
+            if(missing==null){
                 diagnostic=new P76Mass(raw.items,energy,false);
                 check=new P76Check(rows,raw.items,words,inPowerArmor);
-                check.verify(menu,cards==null?null:cards.perks,current);
+                check.verify(menu,perks,current);
                 if(check.result!=null){
                     sums=check.result;total=check.total;
                 }
@@ -324,14 +380,45 @@ class P76App {
                 log("audit "+check.describe()+" total="+total+" groups="+sums.join(","));
                 probe.checked(total);
                 #end
-            }else log("audit status=inventory_missing");
+            }else log("audit status="+missing);
         }catch(e:Dynamic){failure("weight audit",e);}
+        if(token!=generation)return;
+        if(!reportedQuest && (questMatch || (check!=null && check.result!=null && check.excludedQuest))){
+            reportedQuest=true;
+            log("verified quest exclusion mass="+menu.questWeight+" via="+(questMatch?"HUD":"audit"));
+        }
+        // Gear can lead the character's weight update. If the visible result
+        // still matches both inputs, keep it only during the existing retries.
+        holdingVerified=check!=null && check.status=="unresolved" && retries<MAX_RETRIES &&
+            !unresolved && reportedDraw && panel!=null && panel.visible && unchanged(menu,current);
         unresolved=Math.abs(P76Logic.difference(total,current))>=2;
-        lastSums=menu.sums;lastRows=menu.length;lastTotal=current;
+        // Character weight and HUD sums can stay fixed while the independent
+        // inventory and perk providers finish updating.
+        retryAudit=unresolved && retries<MAX_RETRIES && (missing!=null ||
+            (check!=null && (check.status=="inventory_changed" || check.status=="invalid_rows")));
+        if(same)log("audit retry status="+(missing!=null?missing:check==null?"failed":check.status));
+        lastSums=menu.sums;lastQuests=menu.quests;lastRows=menu.length;lastTotal=current;
         #if p76_diagnostics lastShown=total; #end
-        if(!active)return;
+        if(!inPip)return;
+        redraw.cancel();
+        if(!holdingVerified)render(token,sums,total,current,true);
+        #if p76_diagnostics
+        probe.extra(raw);
+        #end
+        try{
+            P76Log.update(xs.modStorage,P76Log.timestamp(),menu,current,diagnostic,check,questMatch,missing);
+            #if p76_diagnostics probe.note("storage check complete"); #end
+        }catch(e:Dynamic){failure("storage",e);}
+        retryIfStale();
+    }
+    function render(token:Int,sums:Array<Float>,total:Float,current:Float,canRetry:Bool):Void{
+        if(token!=generation || !running || !inPip)return;
         if(panel!=null)try{
             panel.show(sums,total,current);
+            if(!reportedDraw){
+                reportedDraw=true;
+                log("Pip-Boy draw #"+visit+" visible="+panel.visible);
+            }
             #if p76_diagnostics
             log("draw x="+panel.x+" y="+panel.y+" scale="+panel.scaleX);
             probe.drawn();
@@ -341,16 +428,11 @@ class P76App {
             #if p76_diagnostics
             failure("draw "+panel.step,e);probe.mark("DRAW ?",false);
             #else
-            failure("draw",e);
+            failure("draw #"+visit,e);
             #end
+            // Retry the same values once after a transient text-field error.
+            // Never request the inventory again because a draw failed.
+            if(canRetry)redraw.after(100,function(){render(token,sums,total,current,false);});
         }else log("panel not initialized, calculation retained");
-        #if p76_diagnostics
-        probe.extra(raw);
-        #end
-        try{
-            P76Log.update(xs.modStorage,P76Log.timestamp(),menu,current,diagnostic,check);
-            #if p76_diagnostics probe.note("storage check complete"); #end
-        }catch(e:Dynamic){failure("storage",e);}
-        retryIfStale();
     }
 }

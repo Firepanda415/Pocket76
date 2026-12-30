@@ -12,7 +12,6 @@ class P76Debug {
     var panel:P76Panel;
     var ticket=0;
     var lines=0;
-    var first=true;
     var checkedBase=false;
     var provider:String->Dynamic;
     var once=new P76Delay();
@@ -81,29 +80,14 @@ class P76Debug {
         }catch(e:Dynamic){failed("storage read",e);}
         note("self-test end");
     }
-    public function page(inPip:Bool,index:Int):Void{
+    public function menu(open:Bool):Void{
         once.cancel();
-        if(!inPip || (index!=0 && index!=2)){hide();return;}
+        if(!open){hide();return;}
         actual="-";baseline="-";sum="-";
         ticket++;
-        mark(index==2?"ITEM":"PAGE ?",false);
-        // If a loaded inventory was the first visible tab, a page transition
-        // can be missing. Probe each read path once even in that case.
-        if(index==0 && first)once.after(400,unknown);
-    }
-    function unknown():Void{
-        if(!first)return;
-        first=false;
-        note("no initial page notification");
-        var cur:Dynamic=null;
-        var rows:Array<Dynamic>=null;
-        try{cur=xs.callAsObject("Game.GetCharacter").character.currWeight;}catch(e:Dynamic){failed("character",e);}
-        try{rows=xs.callAsObject("Game.GetHUDInventory").inventory.InventoryList;}catch(e:Dynamic){failed("HUD",e);}
-        inputs(cur,rows);
-        mark("PAGE ?",false);
+        mark("PIP",false);
     }
     public function inputs(cur:Dynamic,rows:Array<Dynamic>):Void{
-        first=false;
         actual=cur==null?"-":""+cur;
         baseline="-";sum="-";
         note("input game="+actual+" rows="+(rows==null?"missing":""+rows.length));

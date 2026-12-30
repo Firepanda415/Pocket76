@@ -52,62 +52,100 @@ def labels(kind,allowed):
     ids={keywords[k] for k in allowed}
     return {read4(r[b'FULL']) for i,r in group(kind) if b'FULL' in r and
             any(k in ids for k, in struct.iter_unpack('<I',r.get(b'KWDA',b'')))}
-energyNames=labels(b'AMMO',['AmmoTypeEnergy'])
-ballistic=labels(b'AMMO',['AmmoTypeBallistic'])
-explosive=labels(b'AMMO',['AmmoTypeExplosive'])
-cores=labels(b'AMMO',['AmmoTypeFusionCore'])
-coreWeight,={struct.unpack_from('<f',r[b'DATA'],4)[0] for _,r in group(b'AMMO')
-             if b'FULL' in r and read4(r[b'FULL']) in cores and b'DATA' in r}
-assert coreWeight>0
-ammo={read4(r[b'FULL']) for _,r in group(b'AMMO') if b'FULL' in r and b'DATA' in r
-      and struct.unpack_from('<f',r[b'DATA'],4)[0]>0}
-armorOnly=ammo-energyNames-ballistic-explosive
+def tags(record):
+    return {k for k, in struct.iter_unpack('<I',record.get(b'KWDA',b''))}
+
+# The fixture retains each record, even when multiple forms share a label.
+# Only the deduplicated localized names go into the HUD.
+ammoTypes={'ballisticNames':'AmmoTypeBallistic','energyNames':'AmmoTypeEnergy',
+           'explosiveNames':'AmmoTypeExplosive'}
+ammoCases=[]
+for fid,record in group(b'AMMO'):
+    if b'FULL' not in record or b'DATA' not in record:continue
+    weight=struct.unpack_from('<f',record[b'DATA'],4)[0]
+    if weight<=0:continue
+    keys=tags(record)
+    types=[key for key in ammoTypes.values() if keywords[key] in keys]
+    if len(types)>1:raise ValueError(f'Overlapping ammo keywords on {fid:08X}: {types}')
+    ammoCases.append(dict(form=f'{fid:08X}',label=read4(record[b'FULL']),weight=weight,
+                          kind=types[0] if types else 'armorOnly',core=keywords['AmmoTypeFusionCore'] in keys))
+coreWeight,={r['weight'] for r in ammoCases if r['core']}
+assert coreWeight>0 and all(not r['core'] or r['kind']=='AmmoTypeEnergy' for r in ammoCases)
+weaponCases=[]
+meleeKeys={keywords[k] for k in ('WeaponTypeMelee1H','WeaponTypeMelee2H','WeaponTypeUnarmed')}
+weaponKeys=meleeKeys | {keywords[k] for k in ('ObjectTypeOrdnance','WeaponTypeThrown','WeaponTypeGrenadeLauncher','WeaponTypeExplosive')}
+for fid,record in group(b'WEAP'):
+    keys=tags(record)
+    if keys & weaponKeys:
+        weaponCases.append(dict(form=f'{fid:08X}',keywords=sorted(keys),ordnance=keywords['ObjectTypeOrdnance'] in keys,
+                                melee=bool(keys & meleeKeys)))
 meds=labels(b'ALCH',['ObjectTypeChem','ObjectTypeStimpak'])
-lookup=energyNames|armorOnly|explosive|meds
-assert cores and cores<=energyNames and armorOnly
+lookup={r['label'] for r in ammoCases}|meds
 def emit(v):
     return json.dumps(v,ensure_ascii=False).replace('\u2028','\\u2028').replace('\u2029','\\u2029')
 
 # PCRD points to incremental PERK rank records. Extract the actual card IDs
 # and cumulative percentage points once, without loading any player's build.
-cards=['ArmsKeeper','OrdnanceExpress','Bandolier','BatteriesIncluded','ThruHiker','TravelingPharmacy','PackRat']
-byName={editor(r):(i,r[b'MNAM'][-2:]) for i,r in group(b'PCRD',b'MNAM') if editor(r) in {c+'Card' for c in cards}}
-refs={read4(v) for _,rank in byName.values() for v in rank}
-steps={i:round(-100*struct.unpack('<f',r[b'EPFD'])[0]) for i,r in group(b'PERK') if i in refs}
+cards=['ArmsKeeper','OrdnanceExpress','Bandolier','BatteriesIncluded','ThruHiker','TravelingPharmacy','PackRat','MartialArtist']
+# MNAM starts with the card name, followed by one PERK form per rank.
+byName={editor(r):(i,[read4(v) for v in r[b'MNAM'][1:] if len(v)==4])
+        for i,r in group(b'PCRD',b'MNAM') if editor(r) in {c+'Card' for c in cards}}
+refs={v for _,ranks in byName.values() for v in ranks}
+steps={}
+for i,r in group(b'PERK',b'CTDA'):
+    if i not in refs:continue
+    steps[i]=round(-100*struct.unpack('<f',r[b'EPFD'])[0])
+    if i in byName['MartialArtistCard'][1]:
+        if {read4(c,12) for c in r[b'CTDA']}!=meleeKeys:
+            raise ValueError('Martial Artist weapon conditions changed')
 rules=['class P76Cards {',f'    public static inline var ORDNANCE={keywords["ObjectTypeOrdnance"]};',
        f'    public static inline var CHASSIS={keywords["ArmorPowerArmorChassis"]};',
        f'    public static inline var POWER={keywords["ArmorTypePower"]};',
        f'    public static inline var CORE_WEIGHT:Float={coreWeight};',
        f'    public static inline var ORDNANCE_CARD={byName["OrdnanceExpressCard"][0]};',
+       f'    public static inline var MARTIAL_RATE={cards.index("MartialArtist")};',
+       '    public static inline function isMelee(tags:Array<Dynamic>):Bool {',
+       '        return '+' || '.join(f'tags.indexOf({k})>=0' for k in sorted(meleeKeys))+';',
+       '    }',
        '    public static function read(perks:Array<Dynamic>):Array<Int> {',
-       '        var rates=[100,100,100,100,100,100,100];',
+       '        var rates=['+','.join('100' for _ in cards)+'];',
        '        for(p in perks){',
        '            if(p==null || p.equipped!=true || p.perkId==null)continue;',
        '            var id:Int=p.perkId;',
        '            switch(id){']
 for idx,card in enumerate(cards):
-    fid,rank=byName[card+'Card']
-    a,b=[steps[read4(r)] for r in rank]
-    assert 0<a<a+b<=90
-    rules.append(f'                case {fid}: if(p.rank==2)rates[{idx}]={100-a-b}; else if(p.rank==1 && rates[{idx}]==100)rates[{idx}]={100-a};')
+    fid,ranks=byName[card+'Card']
+    assert ranks,card
+    remaining=100
+    rules.append(f'                case {fid}:')
+    for rank,ref in enumerate(ranks,1):
+        remaining-=steps[ref]
+        assert steps[ref]>0 and remaining>=10,(card,rank)
+        rules.append(f'                    if(p.rank=={rank} && rates[{idx}]>{remaining})rates[{idx}]={remaining};')
 rules+=['                default:','            }','        }','        return rates;','    }','}']
 Path('work/P76Cards.hx').write_text('\n'.join(rules)+'\n',encoding='utf8')
 
 probes=[]
+ammoLabels=[]
 locale=['class P76Language {','    public static function words(idx:Int):Dynamic {','        return switch(idx){']
 for i,lang in enumerate(langs):
-    table={key:text.strip().lower() for key,text in strings(lang,'strings') if key in lookup and text.strip()}
+    table={key:text.strip() for key,text in strings(lang,'strings') if key in lookup and text.strip()}
     text=menuFiles['interface/translate_'+lang+'.txt'][1].decode('utf-16')
     menu=dict(line.split('\t',1) for line in text.splitlines() if '\t' in line)
     row=ui[lang].copy()
     assert set(row)==set(ui['en']) and all(row.values())
-    def names(ids):return sorted({table[k] for k in ids if k in table})
-    row['energyNames']=names(energyNames)
-    row['armorOnlyNames']=names(armorOnly)
-    row['coreNames']=names(cores)
-    row['explosiveNames']=names(explosive)
-    row['chemNames']=names(meds)
-    assert row['energyNames']
+    labelsForLanguage=[table[r['label']] for r in ammoCases]
+    ammoLabels.append(labelsForLanguage)
+    groups={}
+    for name,record in zip(labelsForLanguage,ammoCases):
+        kind=record['kind'],record['core']
+        if groups.setdefault(name.lower(),kind)!=kind:
+            raise ValueError(f'Ambiguous ammo name in {lang}: {name}')
+    for field,kind in {**ammoTypes,'armorOnlyNames':'armorOnly'}.items():
+        row[field]=sorted(name for name,(category,_) in groups.items() if category==kind)
+    row['coreNames']=sorted(name for name,(_,core) in groups.items() if core)
+    row['chemNames']=sorted({table[k].lower() for k in meds if k in table})
+    assert row['energyNames'] and row['armorOnlyNames']
     probes.append([menu[k] for k in ['$SCRAP','$INVENTORY','$Settings','$InventoryCategoryArmor']])
     locale.append(f"            case {i}: {emit(row)};")
 assert len(set(tuple(p) for p in probes))==len(langs)
@@ -115,4 +153,5 @@ locale.extend(['            default: words(0);','        }','    }',
                '    public static function codes():Array<String>{return '+emit(langs)+';}',
                '    public static function probes():Array<Array<String>>{return '+emit(probes)+';}','}'])
 Path('work/P76Language.hx').write_text('\n'.join(locale)+'\n',encoding='utf8')
+Path('work/ammo-cases.json').write_text(emit(dict(ammo=ammoCases,names=ammoLabels,weapons=weaponCases)),encoding='utf8')
 print('Built category labels in',len(langs),'languages')

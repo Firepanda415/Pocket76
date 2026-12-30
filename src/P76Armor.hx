@@ -9,6 +9,7 @@ class P76Armor {
     public var restored(default,null)=0.;
     public var possibleCores(default,null)=0;
     public var miscAdjustment(default,null)=0.;
+    public var deployed(default,null)=false;
     public var listedCores=0;
     var normalMask=0;
     var powerMask=0;
@@ -17,9 +18,14 @@ class P76Armor {
     var miscGap=0.;
     var wornMass=0.;
     var miscFrame=false;
+    var onFoot:Bool;
+    var equippedPowerItem=false;
+    var rawMiscQuests=0.;
+    var questFrame=false;
 
-    public function new(inPowerArmor:Bool){
-        power=inPowerArmor;
+    public function new(inPowerArmor:Null<Bool>){
+        power=inPowerArmor==true;
+        onFoot=inPowerArmor!=null && !power;
     }
     public function observe(row:Dynamic,hud:Bool):Void{
         if(row==null)return;
@@ -32,9 +38,18 @@ class P76Armor {
         if(hud)return;
         var tags:Array<Dynamic>=row.keywords;
         if(armor && tags!=null && tags.indexOf(P76Cards.CHASSIS)>=0)carried+=row.count;
-        if(misc && tags!=null && tags.indexOf(P76Cards.CHASSIS)>=0)miscFrame=true;
-        if(row.equipState!=1 || row.armorSlots==null)return;
+        if(misc){
+            if(row.questItem==true)rawMiscQuests+=mass;
+            if(tags!=null && tags.indexOf(P76Cards.CHASSIS)>=0){
+                miscFrame=true;
+                if(row.questItem==true)questFrame=true;
+                if(row.equipState==1)equippedPowerItem=true;
+            }
+        }
+        if(row.equipState!=1)return;
         var piece=tags!=null && tags.indexOf(P76Cards.POWER)>=0;
+        if(piece)equippedPowerItem=true;
+        if(row.armorSlots==null)return;
         if(power && piece)wornMass+=mass;
         if(row.legendary!=true)return;
         var mask=Std.int(row.armorSlots);
@@ -75,6 +90,9 @@ class P76Armor {
         return missing;
     }
     public function finish(rows:Array<Dynamic>,items:Array<Dynamic>):Void{
+        // A placed chassis and a recently exited one can look identical.
+        // The snapshot establishes location, not the action that put it there.
+        deployed=onFoot && miscFrame && !equippedPowerItem;
         // Ignore the inactive suit, including when flags briefly overlap.
         var mask=power?powerMask:normalMask;
         for(i in 11...16)if((mask&(1<<i))!=0)slots++;
@@ -98,10 +116,21 @@ class P76Armor {
         // from the equipped pieces. The active core has already left ammo.
         // During exit the chassis can remain in Misc after its pieces have
         // left the inventory. In that case wornMass is already zero.
-        if((wornMass>0 || miscFrame) && Math.abs(gap-mounted*unit)<0.001)
+        if((wornMass>0 || (miscFrame && (power || deployed))) && Math.abs(gap-mounted*unit)<0.001)
             miscAdjustment=wornMass-miscGap;
     }
 
+    // After the correction, Misc is based on raw inventory. Its quest
+    // subtotal must independently agree with the HUD before subtracting it.
+    public function canExcludeMiscQuest(hudMass:Float):Bool{
+        return deployed && !questFrame && rawMiscQuests>0 && Math.abs(rawMiscQuests-hudMass)<0.00001;
+    }
+
+    public function summary():String{
+        return '{"worn":'+power+',"onFoot":'+onFoot+',"miscFrame":'+miscFrame+',"deployed":'+deployed+
+            ',"carried":'+carried+',"restored":'+restored+',"miscAdjustment":'+miscAdjustment+
+            ',"rawMiscQuests":'+rawMiscQuests+'}';
+    }
     public function describe():String{
         return "pa="+power+" slots="+slots+" frames="+carried+" cores="+listedCores+
             " mounted="+mounted+" restored="+restored+" miscAdjustment="+miscAdjustment+

@@ -7,6 +7,9 @@ import TestUI.TextField;
 #end
 
 class P76Panel extends Sprite {
+    static inline var PIP_TEXT=0xf7f2b8;
+    static inline var PIP_BAR=0x303024;
+    static inline var WARNING=0xffad70;
     var fields:Array<TextField>=[];
     var hint:TextField;
     var words:Dynamic;
@@ -40,7 +43,7 @@ class P76Panel extends Sprite {
     }
     function background(height:Int):Void{
         graphics.clear();
-        graphics.beginFill(0x0b1612,0.80);
+        graphics.beginFill(PIP_BAR,0.94);
         graphics.drawRoundRect(0,0,440,height,4,4);
         graphics.endFill();
     }
@@ -57,7 +60,7 @@ class P76Panel extends Sprite {
         background(only?24:(needed?66:44));
         if(needed){
             hint.y=only?1:43;
-            P76Font.write(hint,words.refresh,14,0xffbe76,"center");
+            P76Font.write(hint,words.refresh,14,WARNING,"center");
         }
     }
     public function unavailable():Void{
@@ -88,13 +91,13 @@ class P76Panel extends Sprite {
         for(i in 0...9){
             #if p76_diagnostics step="field "+i; #end
             var number=" "+Std.string(Math.floor(sums[i]+0.000001));
-            P76Font.write(fields[i],words.display[i]+number,14,0xe1f5ce,"center",words.short[i]+number);
+            P76Font.write(fields[i],words.display[i]+number,14,PIP_TEXT,"center",words.short[i]+number);
         }
         #if p76_diagnostics step="footer"; #end
         var delta=P76Logic.difference(total,current);
         var warn=Math.abs(delta)>=2;
         var label=warn?words.diff+" "+(delta>0?"+":"")+delta:words.actual+" "+Math.floor(current);
-        P76Font.write(fields[9],label,14,warn?0xff9f61:0xffdc83,"center");
+        P76Font.write(fields[9],label,14,warn?WARNING:PIP_TEXT,"center");
         showHint(warn);
         visible=true;
     }

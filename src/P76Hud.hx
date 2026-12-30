@@ -9,6 +9,7 @@ import flash.text.TextField;
 class P76Hud extends MovieClip {
     public var __SFCodeObj:Dynamic = null;
     var app:P76App;
+    #if p76_diagnostics var inspector:P76HudTrace; #end
     var panel:P76Panel;
 
     public function new(){
@@ -45,13 +46,21 @@ class P76Hud extends MovieClip {
             #end
             app=new P76App(__SFCodeObj,panel,lang,provider);
             app.start();
+            app.observeMenus();
+            #if p76_diagnostics
+            try{
+                inspector=new P76HudTrace(__SFCodeObj,provider,app.hudSummary);
+                inspector.start();
+            }catch(_:Dynamic){__SFCodeObj.call("Debug.Log","Pocket76 "+P76Debug.label+" trace unavailable");}
+            #end
         }catch(error:Dynamic){
-            try{__SFCodeObj.call("Debug.Log","Pocket76 2.0 setup failed "+Std.string(error));}catch(_:Dynamic){}
+            try{__SFCodeObj.call("Debug.Log","Pocket76 "+P76App.VERSION+" setup failed "+Std.string(error));}catch(_:Dynamic){}
         }
     }
 
     // Use the game's existing data manager. Never embed a second copy of it.
     function provider(key:String):Dynamic{
+        // Read existing HUD providers only. Never create or remove shared watches.
         var name="Shared.AS3.Data.BSUIDataManager";
         var manager:Dynamic=null;
         try{manager=ApplicationDomain.currentDomain.getDefinition(name);}catch(_:Dynamic){}
@@ -61,14 +70,16 @@ class P76Hud extends MovieClip {
             __SFCodeObj.call("Debug.Log","Pocket76 HUD data manager unavailable");
             return null;
         }
-        // Inventory/character diagnostics only read providers the HUD already has.
-        var watch=key=="PageTabData" || key=="PipBoyChangesProvider";
-        var value:Dynamic=manager.GetDataFromClient(key,watch);
+        var value:Dynamic=manager.GetDataFromClient(key,false);
         return value!=null && Reflect.field(value,"isTest")!=true ? value : null;
     }
 
     function removed(e:Event):Void{
         if(e.target!=this)return;
+        #if p76_diagnostics
+        if(inspector!=null)inspector.stop();
+        inspector=null;
+        #end
         if(app!=null)app.stop();
         app=null;
         if(panel!=null && panel.parent==this)removeChild(panel);

@@ -37,18 +37,20 @@ class P76Log {
         return "["+keep.join(",\n")+"]";
     }
 
-    public static function update(storage:Dynamic,now:Float,menu:P76Mass,current:Float,?rawInventory:P76Mass,?check:P76Check):Void{
+    public static function update(storage:Dynamic,now:Float,menu:P76Mass,current:Float,?rawInventory:P76Mass,?check:P76Check,questMatch:Bool=false,?missing:String):Void{
         var raw:String=storage.load(key);
         if(raw==null)raw="";
         var entry:String=null;
-        if(menu!=null && Math.abs(P76Logic.difference(menu.total,current))>=2){
+        if(!questMatch && menu!=null && Math.abs(P76Logic.difference(menu.total,current))>=2){
             var summary='{"at":'+now+',"game":'+current+',"menu":'+menu.total+
                 ',"groups":['+menu.sums.join(",")+'],"count":'+menu.length+',"invalid":'+menu.invalid;
+            if(menu.quests!=null)summary+=',"questGroups":['+menu.quests.join(",")+']';
             if(rawInventory!=null)
-                summary+=',"raw":'+rawInventory.total+',"rawCount":'+rawInventory.length+
+                summary+=',"rawQuestWeight":'+rawInventory.questWeight+',"raw":'+rawInventory.total+',"rawCount":'+rawInventory.length+
                     ',"rawGroups":['+rawInventory.sums.join(",")+']';
-            if(check!=null){
-                summary+=',"audit":"'+check.status+'"';
+            if(missing!=null)summary+=',"audit":"'+missing+'"';
+            else if(check!=null){
+                summary+=',"audit":"'+check.status+'","ammo":'+check.ammoSummary+',"armor":'+check.armorSummary();
                 if(check.rates!=null)summary+=',"cardRates":['+check.rates.join(",")+']';
                 if(check.result!=null)summary+=',"verified":'+check.total+',"verifiedGroups":['+check.result.join(",")+']';
             }

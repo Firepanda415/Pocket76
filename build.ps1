@@ -5,9 +5,9 @@ param(
 )
 $ErrorActionPreference='Stop'
 Set-Location -LiteralPath $PSScriptRoot
-$debugLabel='D8'
-$releaseVersion='2.0'
-$releaseDate='2026-12-28'
+$debugLabel='D11'
+$releaseVersion='2.0.3'
+$releaseDate='2026-12-29'
 if($Dev){
     Write-Host "[1] Debug $debugLabel    [2] Release    [Esc] Cancel"
     $key=if([Console]::IsInputRedirected){[Console]::Read()}else{[int][Console]::ReadKey($true).KeyChar}

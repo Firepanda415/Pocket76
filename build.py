@@ -88,9 +88,11 @@ def hud_movie(swf, diagnostics=False):
         assert (marker in abc)==diagnostics,marker
     for key in (b'P76Hud',b'__SFCodeObj',b'callAsObject',b'subscribe',b'unsubscribe',
                 b'Game.GetHUDState',b'Game.GetHUDInventory',b'Game.GetCharacter',
-                b'Game.GetInventory',b'Game.GetPerks',b'P76Check',b'PageTabData'):
+                b'Game.GetInventory',b'Game.GetPerks',b'P76Check',b'MenuStackData',b'HUDModeData',
+                b'Pip-Boy read #',b'Pip-Boy close #',b'ENTER_FRAME',b'getTimer'):
         assert key in abc,key
-    for key in (b'NewPipBoyMenu',b'NewPipboy_InvPage',b'__SFCodeObj.call',
+    for key in (b'PageTabData',b'PipBoyChangesProvider',b'ButtonBarData',b'P76PageSignal',
+                b'NewPipBoyMenu',b'NewPipboy_InvPage',b'__SFCodeObj.call',
                 b'Game.GetAS3Object',b'Input.BeginInput',b'CSL.swf',b'P76Snapshot',b'P76AmmoData',b'P76Book'):
         assert key not in abc,key
     return result
@@ -120,6 +122,7 @@ def main():
             f'class P76DebugLabel {{ public static inline var value="{label}"; }}\n', encoding='ascii')
         base.extend(['-D','p76_diagnostics'])
     subprocess.run([*base,'-cp','tests','--main','Tests','--interp'],check=True)
+    subprocess.run([*base,'-cp','tests','--main','RecoveryChecks','--interp'],check=True)
     temp=Path('work/pocket-debug.swf' if diagnostics else 'work/pocket.swf')
     subprocess.run([*base,'P76Hud','-swf',str(temp),'-D','swf-header=1280:720:30',
                     '-swf-version','11.1','-D','swf-use-doabc','-D','no-swf-compress',

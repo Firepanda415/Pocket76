@@ -1,20 +1,20 @@
 # Pocket76 · Pip-Boy Weight Breakdown (All Languages)
 
-**2.0 · 2026-12-28** · Fallout 76 for Windows · Steam 1.7.28.16 · 13 languages / 13 种语言
+**2.0.3 · 2026-12-29** · Fallout 76 for Windows · Steam 1.7.28.16 · 13 languages / 13 种语言
 
-**[Download 2.0 / 下载正式版](https://github.com/Firepanda415/Pocket76/releases/download/v2.0-2026-12-28/Pocket76-2.0-2026-12-28-FO76-1.7.28.16.zip)** · [Nexus Mods](https://www.nexusmods.com/fallout76/mods/4703) · [Release 2.0](https://github.com/Firepanda415/Pocket76/releases/tag/v2.0-2026-12-28) · [简体中文](#简体中文) · [Build / 构建](#build)
+**[Download 2.0.3 / 下载正式版](https://github.com/Firepanda415/Pocket76/releases/download/v2.0.3-2026-12-29/Pocket76-2.0.3-2026-12-29-FO76-1.7.28.16.zip)** · [Nexus Mods](https://www.nexusmods.com/fallout76/mods/4703) · [Release 2.0.3](https://github.com/Firepanda415/Pocket76/releases/tag/v2.0.3-2026-12-29) · [简体中文](#简体中文) · [Build / 构建](#build)
 
 **Dependencies / 前置** · [xScal 0.7.45+](https://www.nexusmods.com/fallout76/mods/4183) · [Address Library](https://www.nexusmods.com/fallout76/mods/4298)
 
 ## English
 
-See what's weighing you down. Open **Pip-Boy → ITEM** for a two-row breakdown of weapons, armor, apparel, food and drink, aid, junk, ballistic ammo, energy ammo and other items. It follows your game language and updates without moving your selection.
+See what's weighing you down. Open **any Pip-Boy tab** for a two-row breakdown of weapons, armor, apparel, food and drink, aid, junk, ballistic ammo, energy ammo and other items. The panel follows your game language and stays visible as you switch tabs.
 
 ![Pocket76 showing nine weight categories and 258 total weight on the Weapons tab](screenshots/Pocket76-2.0-2026-12-28-en.png)
 
 ### If you see Diff
 
-**Weight** is your actual carry weight. **Diff** appears when the estimate is off by 2 or more whole units. Give the game a few seconds after loading or changing perks or gear. If it persists, **move junk into a Stash Box or Scrapbox** and reopen **ITEM**.
+**Weight** is your actual carry weight. **Diff** appears when the estimate is off by 2 or more whole units. Give the game a few seconds after loading or changing perks or gear. If it persists, **move junk into a Stash Box or Scrapbox** and reopen the Pip-Boy.
 
 ### Installation - First install · 2.0 · 2026-12-28
 
@@ -26,6 +26,10 @@ See what's weighing you down. Open **Pip-Boy → ITEM** for a two-row breakdown 
 [Archive]
 sResourceArchive2List=Pocket76.ba2
 ```
+
+### Updating from 2.0.x
+
+Close the game and replace `Fallout76\Data\Pocket76.ba2`. Keep the existing INI entry. If you use a mod manager, update through that manager.
 
 ### Installation - Updating from 1.0 or 1.1 · through 2026-12-27
 
@@ -45,13 +49,13 @@ Remove `Pocket76.ba2` from the INI list and delete `Fallout76\Data\Pocket76.ba2`
 
 ## 简体中文
 
-打开**哔哔小子 → 物品**，两行看清什么最占负重。面板按武器、护甲、穿着、食饮、药品、垃圾、实弹、能量弹药和其他物品显示估算重量。跟随游戏语言自动更新，不会切换选中物品。
+打开**哔哔小子的任意页面**，两行看清什么最占负重。面板按武器、护甲、穿着、食饮、药品、垃圾、实弹、能量弹药和其他物品显示估算重量。文字跟随游戏语言，切换页面时面板保持显示。
 
 ![哔哔小子装甲页下方的九类物品负重和实重 258](screenshots/Pocket76-2.0-2026-12-28-zh-CN.png)
 
 ### 出现偏差时
 
-「实重」是游戏给出的当前负重。整数差达到 2 点时会显示「偏差」。刚进世界、换卡或穿脱装备后先等几秒。若仍有偏差，试将背包里的垃圾存入**储藏箱或分解箱**，再打开「物品」查看。
+「实重」是游戏给出的当前负重。整数差达到 2 点时会显示「偏差」。刚进世界、换卡或穿脱装备后先等几秒。若仍有偏差，试将背包里的垃圾存入**储藏箱或分解箱**，再打开哔哔小子查看。
 
 ### 安装步骤 - 首次安装 · 2.0（2026-12-28 和之后的文件）
 
@@ -63,6 +67,10 @@ Remove `Pocket76.ba2` from the INI list and delete `Fallout76\Data\Pocket76.ba2`
 [Archive]
 sResourceArchive2List=Pocket76.ba2
 ```
+
+### 从 2.0.x 升级
+
+退出游戏，覆盖 `Fallout76\Data\Pocket76.ba2`，保留原来的 INI 条目。若使用 Mod 管理器安装，请通过同一管理器更新。
 
 ### 安装步骤 - 从 1.0 或 1.1 升级（2026-12-27 及以前的文件）
 
@@ -98,6 +106,10 @@ The script runs the tests, verifies the single HUD asset and writes the BA2 and 
 
 脚本会运行测试，确认包内只有独立 HUD 文件，并将 BA2 和 ZIP 写入 `dist\`。
 
+For a weight mismatch, [check ammo and explosives first](docs/weight-troubleshooting.md). The guide covers the card and armor rules, anonymous logs and offline tests.
+
+负重出现偏差时，[优先排查弹药和爆炸物](docs/weight-troubleshooting.md)。先核对卡牌和护甲的生效范围，再检查其余分类。
+
 ### Developer builds / 开发版开关
 
 Run `.\build.ps1 -Dev` and press **1** for debug, **2** for release, or **Esc** to cancel. For a non-interactive build use `.\build.ps1 -D` for debug or `.\build.ps1` for release. The switch controls compilation only. No game key is bound. Change `$debugLabel` in `build.ps1` to update the debug banner, log prefix and ZIP name together.
@@ -115,9 +127,9 @@ To build the development package separately, use the same environment as above. 
 .\deploy.ps1 -TestPackage
 ```
 
-Open the Pip-Boy inventory and wait two seconds. Check `Fallout76\xscal.log` for `Pocket76 D`. The number after `#` groups entries for one visit. Repeat in the same session if needed.
+Open any Pip-Boy tab and wait two seconds. Check `Fallout76\xscal.log` for `Pocket76 D`. The number after `#` groups entries for one visit. Close and reopen the Pip-Boy to check the next visit.
 
-打开哔哔小子的「物品」页，停留两秒。在 `Fallout76\xscal.log` 中搜索 `Pocket76 D`，按 `#` 后面的编号核对同一次打开的记录。可在同一局内重复测试。
+打开哔哔小子的任意页面，停留两秒。在 `Fallout76\xscal.log` 中搜索 `Pocket76 D`，按 `#` 后面的编号核对同一次打开的记录。关闭哔哔小子再重新打开，核对下一次的记录。
 
 | Field / 字段 | Meaning / 含义 |
 | --- | --- |

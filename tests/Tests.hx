@@ -23,6 +23,16 @@ class Tests {
         check(close(first.total,74.25) && first.sums.join(",")==new P76Mass(rows,energy).sums.join(","),"order-independent, same names");
         check(new P76Mass([],energy).total==0,"empty");
         check(new P76Mass([{count:25,weight:2.5,isWeightless:true}],energy).total==0,"weightless");
+        var tagged=new P76Mass([{count:2,weight:0.4,isQuestItem:true,filterFlag:4},
+            {count:3,weight:0.6,isQuestItem:true,filterFlag:0},
+            {count:3,weight:0.6,isTransferLocked:true,filterFlag:0},
+            {count:1,weight:4.0,isWeightless:true,isQuestItem:true,filterFlag:0}],energy);
+        check(close(tagged.questWeight,2.6) && close(tagged.total,4.4),"sum only nonzero quest stacks");
+        check(tagged.matchesWithoutQuests(tagged.total,1.8) && !tagged.matchesWithoutQuests(tagged.total,4.4) &&
+            !tagged.matchesWithoutQuests(tagged.total,1.82),"require character confirmation before exempting quests");
+        var adjusted=tagged.sums.copy();tagged.subtractQuests(adjusted);
+        check(close(adjusted[8],1.8) && close(adjusted[0],0) && close(tagged.sums[8],3.6),"remove tagged amounts by category only");
+        check(new P76Mass([{count:2,weight:3.25,questItem:true}],energy,false).questWeight==6.5,"raw inventory uses its own quest flag");
         var broken:Array<Dynamic>=[null,{count:-1,weight:2},{weight:Math.NaN,count:1},{count:2,weight:Math.POSITIVE_INFINITY},{weight:0.5,count:3}];
         var valid=new P76Mass(broken,energy);
         check(valid.invalid==4 && valid.total==1.5 && valid.sums[8]==1.5,"bad rows do not poison valid sums");
@@ -55,7 +65,7 @@ class Tests {
         var cards:Array<Dynamic>=[{perkId:0x6d51e7,rank:1,equipped:true},
             {perkId:0x3896e6,rank:1,equipped:true},{perkId:0x3896e2,rank:1,equipped:true},
             {perkId:0x391f0d,rank:2,equipped:true},{perkId:0x10bcce,rank:2,equipped:true}];
-        check(P76Cards.read(cards).join(",")=="50,10,55,55,100,10,100","cumulative perk ranks from installed game");
+        check(P76Cards.read(cards).join(",")=="50,10,55,55,100,10,100,100","cumulative perk ranks from installed game");
         var hud:Array<Dynamic>=[],raw:Array<Dynamic>=[];
         function add(flag:Int,name:String,mass:Float,display:Float,count:Int,?tags:Array<Int>){
             var id=hud.length+10;
@@ -63,10 +73,67 @@ class Tests {
             raw.push({handle:id,filterFlag:flag,name:name,weight:mass,count:count,keywords:tags});
         }
         function audit(current:Float):P76Check{
-            var info=new P76Check(hud,raw,words);
+            var info=new P76Check(hud,raw,words,false);
             info.verify(new P76Mass(hud,energy),cards,current);
             return info;
         }
+        add(32,"meal",1.,1.,80);
+        add(256,"drink",2.,0.2,10);
+        add(0,"ordinary",2.25,2.25,1);
+        add(0,"quest",2.25,2.25,1);
+        hud[3].isQuestItem=true;raw[3].questItem=true;
+        var meal=audit(12.25);
+        check(meal.result!=null && meal.excludedQuest && close(meal.result[3],10) && close(meal.result[8],2.25) &&
+            close(meal.total,12.25),"partial food discount with separately confirmed quest mass");
+        check(audit(12.29).result==null,"nearby food projection rejected");
+        // After joining a world the whole food tab may still show base mass.
+        hud[1].weight=2.;
+        var initialFood=audit(12.25);
+        check(initialFood.result!=null && initialFood.excludedQuest && close(initialFood.result[3],10) &&
+            close(initialFood.total,12.25),"fully stale food tab plus quest mass");
+        check(audit(12.27).result==null,"fully stale food still requires exact confirmation");
+        var noDiscount=audit(104.5);
+        check(noDiscount.result!=null && close(noDiscount.result[3],100) && !noDiscount.excludedQuest,
+            "keep the ordinary food weight when it agrees");
+        var powerFood=new P76Check(hud,raw,words,true);
+        powerFood.verify(new P76Mass(hud,energy),cards,12.25);
+        check(powerFood.result==null,"no assumed backpack effect in power armor");
+        hud[3].isQuestItem=false;raw[3].questItem=false;
+        check(audit(14.5).result!=null && close(audit(14.5).result[3],10),"fully stale food without quests");
+        raw[0].count=81;
+        check(audit(14.6).result==null,"fully stale food with unmatched stacks");
+        raw[0].count=80;hud[1].weight=0.2;
+        check(audit(12.25).result==null,"ordinary equal-weight item is not a quest item");
+        check(audit(14.5).result!=null,"partial food discount independent of quest correction");
+        raw[0].count=81;
+        check(audit(14.6).result==null,"food stacks must be balanced");
+        // A stale weapon stack and a food discount can hide exactly the same
+        // amount. Missing evidence for one cannot establish the other.
+        hud=[];raw=[];
+        add(32,"meal",1.,1.,10);
+        add(4,"weapon",18.,18.,1,[0]);
+        check(audit(19.).ambiguous,"equal food and weapon savings are ambiguous");
+        raw[1].weight=9.;
+        raw.push({filterFlag:4,count:1,weight:9.,keywords:[0]});
+        var conflict=audit(19.);
+        check(conflict.result==null && conflict.status=="inventory_changed",
+              "an unmatched weapon group cannot certify a food discount");
+        hud=[];raw=[];
+        add(32,"meal",2.,2.,20);
+        add(4,"rifle",12.,12.,1,[0]);
+        add(8,"frame",3.,3.,1,[P76Cards.CHASSIS]);
+        add(0,"keepsake",2.,2.,1);
+        hud[3].isQuestItem=true;raw[3].questItem=true;
+        var combined=audit(13.);
+        check(combined.result!=null && combined.excludedQuest && close(combined.result[0],6.) &&
+            close(combined.result[3],4.),"food and weapon reductions can change together");
+        raw.push({filterFlag:8,count:1,weight:1.25,keywords:[P76Cards.POWER],equipState:0});
+        combined=audit(14.25);
+        check(combined.result!=null && combined.excludedQuest && close(combined.result[1],4.25) &&
+              close(combined.result[3],4.),"tagged cargo and independent discounts");
+        raw[4].keywords=[];
+        check(audit(14.25).result==null,"do not infer a chassis part from a difference in totals");
+        hud=[];raw=[];
         add(4,"same",1,1,30,[P76Cards.ORDNANCE]);
         add(4,"same",1,0.5,8,[0x4a0a6]);
         add(64,"Stimpak",0.38,0.38,100);
@@ -132,6 +199,32 @@ class Tests {
         for(i in 0...2)raw.push({equipState:1,legendary:true,armorSlots:1<<(i+11)});
         var tie=audit(8.5);
         check(tie.ambiguous && tie.result==null,"equal totals with different category weights remain unresolved");
+        // A small explosive stack can break a near-tie between two armor layouts.
+        // The inventory still shows the reductions from the previous loadout.
+        hud=[];raw=[];
+        add(4,"heavy",25,2.5,4,[0xf4aea]);
+        add(4,"grenade",1,1,4,[P76Cards.ORDNANCE]);
+        add(65536,"10mm Round",0.005,0.0005,8000);
+        add(65536,"40mm Grenade Round",0.2,0.08,3);
+        add(65536,"Fusion Cell",0.01,0.001,9750);
+        add(32,"food",1,0.1,100);
+        cards=[{perkId:0x3896e6,rank:2,equipped:true}];
+        for(i in 0...5)raw.push({equipState:1,legendary:true,armorSlots:1<<(i+11)});
+        var rockets=audit(207.24);
+        check(rockets.result!=null && close(rockets.result[0],64) && close(rockets.result[3],100) &&
+            close(rockets.result[6],4.24) && close(rockets.result[7],39),
+            "ammo armor discounts 40mm but not thrown weapons after a perk swap");
+        hud=[];raw=[];
+        add(4,"grenade",1,1,10,[P76Cards.ORDNANCE]);
+        add(65536,"Missile",2,2,10);
+        raw.push({equipState:1,legendary:true,armorSlots:1<<11});
+        for(rank in 0...3){
+            cards=[{perkId:P76Cards.ORDNANCE_CARD,rank:rank,equipped:rank>0}];
+            var thrown=[10.,5.5,1.][rank],missiles=[16.,7.,2.][rank];
+            var t=audit(thrown+missiles);
+            check(t.result!=null && close(t.result[0],thrown) && close(t.result[6],missiles),
+                "ordnance and ammo armor share the reduction cap for missiles "+rank);
+        }
         // Equal-width steps in two different groups can almost cancel. The
         // close alternative has one fewer weapon and one more ammo piece.
         hud=[];raw=[];
@@ -193,6 +286,36 @@ class Tests {
         raw.splice(3,1);
         var exiting=audit(85.);
         check(exiting.result!=null && close(exiting.result[8],1),"chassis preview cannot keep the unloaded parts after exit");
+        // Exiting a suit can leave the frame in Misc with the old assembled
+        // weight. Its contents and unrelated quest stacks change independently.
+        for(parts in [0.,0.45,3.75,12.])for(meal in [false,true]){
+            hud=[];raw=[];
+            add(0,"deployed frame",2.,2.+parts,1,[P76Cards.CHASSIS]);
+            add(0,"regular misc",0.25,0.25,2);
+            add(0,"objective",0.75,0.75,3);
+            hud[2].isQuestItem=true;raw[2].questItem=true;
+            if(meal)add(32,"meal",1.,1.,20);
+            var expected=2.5+(meal?2.:0.);
+            var result=audit(expected);
+            check(result.result!=null && result.excludedQuest && close(result.total,expected) &&
+                  close(result.result[8],2.5),"frame and unchanged quest mass must be independent");
+            check(haxe.Json.parse(result.armorSummary()).deployed==true,"deployed frame even if the preview is current");
+            if(parts==0)continue;
+            var unknown=new P76Check(hud,raw,words,null);
+            check(!haxe.Json.parse(unknown.armorSummary()).deployed,"unknown power mode is not evidence of an exit");
+            check(!haxe.Json.parse(suit(expected).armorSummary()).deployed,"worn frame is not parked");
+            raw.push({filterFlag:8,count:1,weight:0.,equipState:1,keywords:[P76Cards.POWER]});
+            check(!haxe.Json.parse(audit(expected).armorSummary()).deployed,"wait for equipped power pieces to clear");
+            raw.pop();
+            raw[2].questItem=false;
+            check(audit(expected).result==null,"no exclusion on missing raw quest flag in adjusted Misc");
+            raw[2].questItem=true;
+            raw[2].weight=0.9;
+            check(audit(expected+0.45).result==null,"no exclusion for conflicting quest totals");
+            raw[2].weight=0.75;
+            raw[0].keywords=[];
+            check(audit(expected).result==null,"misc weight alone cannot establish a deployed frame");
+        }
         // Recalled frame. HUD still shows the bare chassis, raw inventory
         // has separate pieces. Exercise a partial suit and a loose part of
         // identical weight, without any account-specific fixture.
@@ -206,6 +329,7 @@ class Tests {
         raw.unshift(hidden1);raw.push(hidden2);
         cards=[{perkId:0x3896e2,rank:2,equipped:true}];
         var recalled=audit(13.4);
+        check(!haxe.Json.parse(recalled.armorSummary()).deployed,"a recalled frame is no longer parked");
         check(recalled.result!=null && close(recalled.result[1],12.5) && close(recalled.result[7],0.9),
             "restore only hidden pieces and move one installed core");
         raw.reverse();
@@ -249,10 +373,13 @@ class Tests {
         check(haxe.Json.parse(saved).length==1,"expire only old observations");
         P76Log.update(storage,now+P76Log.week+43,menu,18);
         check(saved=="[]","prune on clean inventory");
+        P76Log.update(storage,now+P76Log.week+44,menu,4,null,null,false,"cards_missing");
+        check(haxe.Json.parse(saved)[0].audit=="cards_missing","record incomplete audit separately");
         var large='{"at":'+now+',"data":"'+StringTools.lpad("","x",Std.int(P76Log.limit*0.6))+'"}';
         var trimmed=P76Log.trim("["+large+"]",now,large);
         check(trimmed.length<=P76Log.limit && haxe.Json.parse(trimmed).length==1,"bounded by size");
         Sys.println(n+" weight checks passed");
+        AmmoTests.run();
         new TestUI();
     }
 }
